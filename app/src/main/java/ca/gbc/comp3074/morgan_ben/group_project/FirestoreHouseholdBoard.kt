@@ -2,6 +2,7 @@ package ca.gbc.comp3074.morgan_ben.group_project
 
 import com.google.android.gms.tasks.Task
 import com.google.android.gms.tasks.Tasks
+import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
@@ -9,6 +10,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.Transaction
+import java.util.Date
 
 class FirestoreHouseholdBoard(private val householdId: String, private val uid: String) {
     private val db = FirebaseFirestore.getInstance()
@@ -42,19 +44,37 @@ class FirestoreHouseholdBoard(private val householdId: String, private val uid: 
     }
 
     fun addChore(item: ChoreItem): Task<Unit> = write { transaction ->
-        transaction.set(chores.document(item.id), mapOf(
+        val document = chores.document(item.id)
+        if (transaction.get(document).exists()) return@write
+        val home = transaction.get(household)
+        check(item.assigneeUid in (home.get("memberUids") as List<*>)) { "Assignee left the household" }
+        check(validListText(item.title, 120) && validChoreDate(item.dueDateMillis) && validChoreRepeat(item.repeat))
+        val member = transaction.get(household.collection("members").document(item.assigneeUid!!))
+        val name = member.getString("displayName")?.takeIf { it.isNotBlank() }
+            ?: member.getString("label") ?: item.assigneeUid
+        transaction.set(document, mapOf(
             "title" to item.title,
-            "assignee" to item.assignee,
-            "due" to item.due,
-            "done" to item.done,
+            "assigneeUid" to item.assigneeUid,
+            "assigneeLabel" to name,
+            "dueDate" to Timestamp(Date(item.dueDateMillis!!)),
+            "repeat" to item.repeat,
+            "occurrence" to 0L,
+            "done" to false,
             "createdAt" to FieldValue.serverTimestamp()
         ))
     }
 
-    fun setChoreDone(id: String, done: Boolean): Task<Unit> = write { transaction ->
+    fun setChoreDone(id: String, done: Boolean, expectedOccurrence: Long): Task<Unit> = write { transaction ->
         val document = chores.document(id)
-        check(transaction.get(document).exists()) { "Chore was removed" }
-        transaction.update(document, "done", done)
+        val before = transaction.get(document).toChore() ?: error("Chore was removed or is invalid")
+        val after = choreCompletion(before, done, expectedOccurrence)
+        if (before == after) return@write
+        if (before.repeat == "none") transaction.update(document, "done", after.done)
+        else transaction.update(document, mapOf(
+            "done" to false,
+            "dueDate" to Timestamp(Date(after.dueDateMillis!!)),
+            "occurrence" to after.occurrence
+        ))
     }
 
     fun addGrocery(item: GroceryItem): Task<Unit> = write { transaction ->
@@ -95,7 +115,10 @@ class FirestoreHouseholdBoard(private val householdId: String, private val uid: 
         }
 
     private fun DocumentSnapshot.toChore(): ChoreItem? =
-        data?.let { parseChore(id, it, createdAtMillis()) }
+        data?.let { fields ->
+            val date = fields["dueDate"]
+            parseChore(id, fields + ("dueDate" to if (date is Timestamp) date.toDate().time else date), createdAtMillis())
+        }
 
     private fun DocumentSnapshot.toGrocery(): GroceryItem? =
         data?.let { parseGrocery(id, it, createdAtMillis()) }

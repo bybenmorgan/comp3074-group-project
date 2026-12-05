@@ -3,6 +3,7 @@ package ca.gbc.comp3074.morgan_ben.group_project
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import com.google.android.gms.tasks.Task
+import com.google.android.gms.tasks.Tasks
 import com.google.firebase.auth.FirebaseAuth
 
 class HouseholdBoardViewModel : ViewModel() {
@@ -23,6 +24,13 @@ class HouseholdBoardViewModel : ViewModel() {
         private set
     var ready = false
         private set
+    var choreDialogOpen = false
+    var choreTitle = ""
+    var choreAssigneeUid: String? = null
+    var choreDueDateMillis: Long? = null
+    var choreRepeat = "none"
+
+    val matchesChoreHousehold: Boolean get() = current()
 
     private var uid = ""
     private var householdId = ""
@@ -35,7 +43,7 @@ class HouseholdBoardViewModel : ViewModel() {
 
     private sealed class Pending {
         data class AddChore(val item: ChoreItem) : Pending()
-        data class ChoreDone(val id: String, val done: Boolean) : Pending()
+        data class ChoreDone(val id: String, val done: Boolean, val occurrence: Long) : Pending()
         data class AddGrocery(val item: GroceryItem) : Pending()
         data class GroceryChecked(val id: String, val checked: Boolean) : Pending()
         data class PetTask(val key: String, val checked: Boolean) : Pending()
@@ -65,6 +73,7 @@ class HouseholdBoardViewModel : ViewModel() {
             saving = false
             pending = null
             this.chores = emptyList()
+            clearChoreDraft()
             this.groceries = emptyList()
             appointments = emptyList()
             this.pet = PetCareState()
@@ -74,13 +83,23 @@ class HouseholdBoardViewModel : ViewModel() {
         loading = true
         error = null
         notifyUi()
-        FirestoreHouseholdBoard(householdId, uid)
+        val membership = if (includeChores) FirestoreHouseholds(uid).load() else null
+        val loaded = FirestoreHouseholdBoard(householdId, uid)
             .load(includeChores, includeGroceries, includePet)
+        Tasks.whenAll(listOfNotNull(membership, loaded))
             .addOnCompleteListener { task ->
                 if (ticket != request || !current()) return@addOnCompleteListener
                 loading = false
                 if (task.isSuccessful) {
-                    applyLoaded(task.result)
+                    membership?.let { HouseholdSession.accept(uid, version, it.result) }
+                    if (!current()) {
+                        this.chores = emptyList()
+                        ready = false
+                        notifyUi()
+                        if (HouseholdSession.current()?.active != null) refresh(includeChores, includeGroceries, includePet)
+                        return@addOnCompleteListener
+                    }
+                    applyLoaded(loaded.result)
                     ready = true
                     error = if (pending != null) R.string.list_save_failed else null
                 } else error = R.string.list_load_failed
@@ -88,19 +107,23 @@ class HouseholdBoardViewModel : ViewModel() {
             }
     }
 
-    fun addChore(title: String, assignee: String, due: String) {
+    fun addChore(title: String, assigneeUid: String?, dueDateMillis: Long?, repeat: String) {
         if (!canEdit || chores.size >= MAX_HOUSEHOLD_LIST) return
-        if (!validListText(title, 120) || assignee.length > 80 || !validListText(due, 40)) {
+        val member = HouseholdSession.current()?.active?.members?.firstOrNull { it.uid == assigneeUid }
+        if (!validListText(title.trim(), 120) || member == null ||
+            !validChoreDate(dueDateMillis) || !validChoreRepeat(repeat)) {
             failSave()
             return
         }
-        pending = Pending.AddChore(ChoreItem(newId(), title.trim(), assignee, due, false))
+        pending = Pending.AddChore(ChoreItem(newId(), title.trim(), member.name, "", false,
+            assigneeUid = member.uid, dueDateMillis = dueDateMillis, repeat = repeat))
+        choreDialogOpen = false
         commit()
     }
 
-    fun setChoreDone(id: String, done: Boolean) {
-        if (!canEdit || chores.none { it.id == id }) return
-        pending = Pending.ChoreDone(id, done)
+    fun setChoreDone(id: String, done: Boolean, occurrence: Long) {
+        if (!canEdit || chores.none { it.id == id && it.occurrence == occurrence }) return
+        pending = Pending.ChoreDone(id, done, occurrence)
         commit()
     }
 
@@ -144,6 +167,7 @@ class HouseholdBoardViewModel : ViewModel() {
 
     fun discardFailedSave() {
         if (!failedSave) return
+        if (pending is Pending.AddChore) choreDialogOpen = true
         pending = null
         refresh(includeChores, includeGroceries, includePet)
     }
@@ -183,6 +207,7 @@ class HouseholdBoardViewModel : ViewModel() {
             if (ticket != request || !current()) return@addOnCompleteListener
             saving = false
             if (result.isSuccessful) {
+                if (change is Pending.AddChore) clearChoreDraft()
                 pending = null
                 refresh(includeChores, includeGroceries, includePet)
             } else {
@@ -194,7 +219,7 @@ class HouseholdBoardViewModel : ViewModel() {
 
     private fun Pending.task(remote: FirestoreHouseholdBoard): Task<Unit> = when (this) {
         is Pending.AddChore -> remote.addChore(item)
-        is Pending.ChoreDone -> remote.setChoreDone(id, done)
+        is Pending.ChoreDone -> remote.setChoreDone(id, done, occurrence)
         is Pending.AddGrocery -> remote.addGrocery(item)
         is Pending.GroceryChecked -> remote.setGroceryChecked(id, checked)
         is Pending.PetTask -> remote.setPetTask(key, checked)
@@ -204,6 +229,14 @@ class HouseholdBoardViewModel : ViewModel() {
     private fun failSave() {
         error = R.string.list_save_failed
         notifyUi()
+    }
+
+    private fun clearChoreDraft() {
+        choreDialogOpen = false
+        choreTitle = ""
+        choreAssigneeUid = null
+        choreDueDateMillis = null
+        choreRepeat = "none"
     }
 
     private fun notifyUi() {

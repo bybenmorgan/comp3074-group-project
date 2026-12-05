@@ -1,26 +1,35 @@
 package ca.gbc.comp3074.morgan_ben.group_project
 
+import android.app.DatePickerDialog
 import android.content.Intent
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
+import android.widget.AdapterView
+import android.widget.ArrayAdapter
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
+import android.widget.Spinner
 import android.widget.TextView
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.widget.doAfterTextChanged
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import java.util.Calendar
+import java.util.TimeZone
 
 class ChoresActivity : AppCompatActivity() {
     private val store by lazy { HouseholdRepository(this) }
     private val board by viewModels<HouseholdBoardViewModel>()
+    private var addDialog: AlertDialog? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -53,6 +62,10 @@ class ChoresActivity : AppCompatActivity() {
             if (!requireHousehold()) return@observe
             bindHouseholdChrome(store)
             renderList()
+            if (!board.choreDialogOpen || board.loading || !board.matchesChoreHousehold) {
+                addDialog?.dismiss()
+            }
+            if (board.choreDialogOpen && addDialog == null && board.canEdit) showAddDialog()
         }
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.chores_main)) { v, insets ->
             val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
@@ -69,29 +82,84 @@ class ChoresActivity : AppCompatActivity() {
     }
 
     private fun showAddDialog() {
-        if (!board.canEdit) return
+        if (!board.canEdit || addDialog != null) return
+        board.choreDialogOpen = true
+        val members = HouseholdSession.current()?.active?.members.orEmpty()
         val dialogView = layoutInflater.inflate(R.layout.dialog_add_chore, null)
         val titleInput = dialogView.findViewById<EditText>(R.id.chore_title_input)
-        val assigneeInput = dialogView.findViewById<EditText>(R.id.chore_assignee_input)
-        MaterialAlertDialogBuilder(this, R.style.ThemeOverlay_Household_Dialog)
+        val assigneeInput = dialogView.findViewById<Spinner>(R.id.chore_assignee_input)
+        val dueInput = dialogView.findViewById<TextView>(R.id.chore_due_input)
+        val repeatInput = dialogView.findViewById<Spinner>(R.id.chore_repeat_input)
+        val formError = dialogView.findViewById<TextView>(R.id.chore_form_error)
+        titleInput.setText(board.choreTitle)
+        titleInput.doAfterTextChanged { board.choreTitle = it.toString() }
+        fun showDue() {
+            dueInput.text = board.choreDueDateMillis?.let {
+                getString(R.string.chore_due_date, choreDateText(it))
+            } ?: getString(R.string.chore_choose_due)
+        }
+        showDue()
+        dueInput.setOnClickListener {
+            val current = Calendar.getInstance().apply {
+                board.choreDueDateMillis?.let {
+                    timeZone = TimeZone.getTimeZone("UTC")
+                    timeInMillis = it
+                }
+            }
+            DatePickerDialog(this, { _, year, month, day ->
+                board.choreDueDateMillis = choreDate(year, month, day)
+                showDue()
+            }, current.get(Calendar.YEAR), current.get(Calendar.MONTH), current.get(Calendar.DAY_OF_MONTH)).show()
+        }
+        assigneeInput.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item,
+            listOf(getString(R.string.chore_select_member)) + members.map {
+                if (it.name == it.email) it.email else "${it.name} (${it.email})"
+            })
+        assigneeInput.setSelection(members.indexOfFirst { it.uid == board.choreAssigneeUid } + 1)
+        assigneeInput.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                board.choreAssigneeUid = members.getOrNull(position - 1)?.uid
+            }
+            override fun onNothingSelected(parent: AdapterView<*>?) { board.choreAssigneeUid = null }
+        }
+        val repeats = listOf("none", "daily", "weekly")
+        repeatInput.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item,
+            listOf(getString(R.string.chore_repeat_none), getString(R.string.chore_repeat_daily),
+                getString(R.string.chore_repeat_weekly)))
+        repeatInput.setSelection(repeats.indexOf(board.choreRepeat).coerceAtLeast(0))
+        repeatInput.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                board.choreRepeat = repeats.getOrNull(position).orEmpty()
+            }
+            override fun onNothingSelected(parent: AdapterView<*>?) { board.choreRepeat = "" }
+        }
+        val dialog = MaterialAlertDialogBuilder(this, R.style.ThemeOverlay_Household_Dialog)
             .setTitle(R.string.chores_add)
             .setView(dialogView)
-            .setPositiveButton(R.string.pet_save_appointment) { _, _ ->
-                val title = titleInput.text.toString().trim().ifEmpty {
-                    getString(R.string.chore_default_title)
-                }
-                val assigneeRaw = assigneeInput.text.toString().trim().ifEmpty {
-                    getString(R.string.expense_payer_ben)
-                }
-                val assignee = if (assigneeRaw.startsWith("Assigned", true)) {
-                    assigneeRaw
-                } else {
-                    getString(R.string.chore_assigned_to, assigneeRaw)
-                }
-                board.addChore(title, assignee, getString(R.string.chore_due_today))
+            .setPositiveButton(R.string.pet_save_appointment, null)
+            .setNegativeButton(R.string.pet_cancel) { _, _ -> board.choreDialogOpen = false }
+            .create()
+        addDialog = dialog
+        dialog.setOnCancelListener { board.choreDialogOpen = false }
+        dialog.setOnDismissListener { addDialog = null }
+        dialog.show()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val validTitle = validListText(board.choreTitle.trim(), 120)
+            titleInput.error = if (validTitle) null else getString(R.string.chore_title_invalid)
+            val validMember = HouseholdSession.current()?.active?.members.orEmpty()
+                .any { it.uid == board.choreAssigneeUid }
+            val validSelections = validMember && validChoreDate(board.choreDueDateMillis) &&
+                validChoreRepeat(board.choreRepeat)
+            formError.visibility = if (validSelections) View.GONE else View.VISIBLE
+            if (validTitle && validSelections) {
+                board.addChore(board.choreTitle, board.choreAssigneeUid, board.choreDueDateMillis, board.choreRepeat)
             }
-            .setNegativeButton(R.string.pet_cancel, null)
-            .show()
+        }
+    }
+
+    override fun onDestroy() {
+        addDialog?.dismiss()
+        super.onDestroy()
     }
 
     private fun renderList() {
@@ -100,7 +168,7 @@ class ChoresActivity : AppCompatActivity() {
         val progress = findViewById<ProgressBar>(R.id.chores_progress)
         val progressCount = findViewById<TextView>(R.id.chores_progress_count)
         list.removeAllViews()
-        val items = if (board.ready) board.chores else emptyList()
+        val items = if (board.ready && board.matchesChoreHousehold) board.chores else emptyList()
         empty.visibility = if (board.ready && items.isEmpty() && board.error == null) View.VISIBLE else View.GONE
         findViewById<MaterialButton>(R.id.add_chore).isEnabled = board.canEdit && items.size < MAX_HOUSEHOLD_LIST
         findViewById<TextView>(R.id.chore_status).apply {
@@ -126,9 +194,18 @@ class ChoresActivity : AppCompatActivity() {
     private fun bindItem(row: View, item: ChoreItem) {
         val check = row.findViewById<ImageView>(R.id.chore_check)
         row.findViewById<TextView>(R.id.chore_title).text = item.title
-        row.findViewById<TextView>(R.id.chore_assignee).text = item.assignee
-        row.findViewById<TextView>(R.id.chore_due).text = item.due
+        val name = item.assigneeName(HouseholdSession.current()?.active?.members.orEmpty())
+        row.findViewById<TextView>(R.id.chore_assignee).text =
+            if (item.assigneeUid == null) name else getString(R.string.chore_assigned_to, name)
+        val repeat = when (item.repeat) {
+            "daily" -> getString(R.string.chore_repeat_daily)
+            "weekly" -> getString(R.string.chore_repeat_weekly)
+            else -> ""
+        }
+        row.findViewById<TextView>(R.id.chore_due).text =
+            listOf(item.dueText(), repeat).filter { it.isNotBlank() }.joinToString("\n")
         check.setImageResource(if (item.done) R.drawable.ic_checkbox_checked else R.drawable.ic_checkbox)
-        row.setOnClickListener { board.setChoreDone(item.id, !item.done) }
+        row.isEnabled = board.canEdit
+        row.setOnClickListener { board.setChoreDone(item.id, !item.done, item.occurrence) }
     }
 }

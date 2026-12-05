@@ -126,6 +126,15 @@
     <string name="chore_assignee_hint">Assigned to, e.g. Ben</string>
     <string name="chore_default_title">New chore</string>
     <string name="chore_assigned_to">Assigned to %1$s</string>
+    <string name="chore_select_member">Select a household member</string>
+    <string name="chore_choose_due">Choose a due date</string>
+    <string name="chore_due_date">Due %1$s</string>
+    <string name="chore_repeat">Repeat</string>
+    <string name="chore_repeat_none">None</string>
+    <string name="chore_repeat_daily">Daily</string>
+    <string name="chore_repeat_weekly">Weekly</string>
+    <string name="chore_title_invalid">Enter a chore name (1–120 characters).</string>
+    <string name="chore_selections_invalid">Select a current member, a due date and a repeat option.</string>
     <string name="expenses_empty">No expenses yet</string>
     <string name="expense_select_payer">Select who paid</string>
     <string name="expense_description_invalid">Enter a description (1–120 characters).</string>

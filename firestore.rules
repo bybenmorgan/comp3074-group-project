@@ -106,8 +106,55 @@ service cloud.firestore {
         allow update, delete: if false;
       }
 
+      match /chores/{choreId} {
+        function validChoreDate(date) {
+          return date is timestamp && date >= timestamp.date(1970, 1, 1)
+            && date < timestamp.date(9999, 1, 1)
+            && date.toMillis() % 86400000 == 0
+            && date == timestamp.value(date.toMillis());
+        }
+
+        function validChore() {
+          let data = request.resource.data;
+          let members = get(/databases/$(database)/documents/households/$(householdId)).data.memberUids;
+          let person = /databases/$(database)/documents/households/$(householdId)/members/$(data.assigneeUid);
+          return data.keys().hasAll(['title', 'assigneeUid', 'assigneeLabel', 'dueDate',
+              'repeat', 'occurrence', 'done', 'createdAt'])
+            && data.keys().hasOnly(['title', 'assigneeUid', 'assigneeLabel', 'dueDate',
+              'repeat', 'occurrence', 'done', 'createdAt'])
+            && data.title is string && data.title.size() <= 120 && !data.title.matches('\\s*')
+            && data.assigneeUid is string && data.assigneeUid in members
+            && data.assigneeLabel is string && data.assigneeLabel.size() > 0 && data.assigneeLabel.size() <= 320
+            && data.assigneeLabel == (exists(person)
+              ? get(person).data.get('displayName', get(person).data.label) : data.assigneeUid)
+            && validChoreDate(data.dueDate)
+            && data.repeat in ['none', 'daily', 'weekly']
+            && data.occurrence is int && data.occurrence == 0
+            && data.done == false
+            && data.createdAt == request.time;
+        }
+
+        function validCompletion() {
+          let before = resource.data;
+          let after = request.resource.data;
+          return (before.get('repeat', 'none') == 'none'
+              && after.diff(before).affectedKeys().hasOnly(['done']) && after.done is bool)
+            || (before.get('repeat', 'none') in ['daily', 'weekly'] && before.done == false
+              && after.diff(before).affectedKeys().hasOnly(['done', 'dueDate', 'occurrence'])
+              && after.done == false && after.occurrence is int
+              && after.occurrence == before.occurrence + 1
+              && validChoreDate(after.dueDate)
+              && after.dueDate == before.dueDate + duration.value(before.repeat == 'daily' ? 1 : 7, 'd'));
+        }
+
+        allow read: if member(householdId);
+        allow create: if member(householdId) && validChore();
+        allow update: if member(householdId) && validCompletion();
+        allow delete: if false;
+      }
+
       match /{collection}/{document=**} {
-        allow read, write: if !(collection in ['members', 'expenses']) && member(householdId);
+        allow read, write: if !(collection in ['members', 'expenses', 'chores']) && member(householdId);
       }
     }
   }

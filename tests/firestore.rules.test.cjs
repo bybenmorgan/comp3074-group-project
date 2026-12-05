@@ -175,8 +175,88 @@ async function main() {
     await allowed(setDoc(expense(alice, 'old-client'), oldClientExpense));
 
     const feature = db => doc(db, `${path}/chores/chore-1`);
-    await allowed(setDoc(feature(alice), { title: 'Sweep', assigneeUid: 'bob' }));
+    await env.withSecurityRulesDisabled(async context => {
+      await setDoc(feature(context.firestore()), { title: 'Sweep', assignee: 'Assigned to Bob', due: 'Today' });
+    });
     await allowed(getDoc(feature(bob)));
+    await allowed(updateDoc(feature(bob), { done: true }));
+    await allowed(updateDoc(feature(alice), { done: false }));
+    assert.equal((await getDoc(feature(alice))).data().due, 'Today');
+    checks++;
+    await denied(updateDoc(feature(alice), { assignee: 'Someone else' }));
+    const chore = (db, id) => doc(db, `${path}/chores/${id}`);
+    const choreData = (repeat = 'none') => ({ title: 'Wash dishes', assigneeUid: 'bob',
+      assigneeLabel: 'bob@example.com', dueDate: Timestamp.fromMillis(Date.UTC(2026, 11, 5)),
+      repeat, occurrence: 0, done: false, createdAt: serverTimestamp() });
+    await allowed(setDoc(chore(alice, 'one-time'), choreData()));
+    await allowed(updateDoc(chore(bob, 'one-time'), { done: true }));
+    await allowed(updateDoc(chore(alice, 'one-time'), { done: false }));
+    await denied(updateDoc(chore(alice, 'one-time'), { repeat: 'daily' }));
+    await denied(deleteDoc(chore(alice, 'one-time')));
+    await denied(setDoc(chore(eve, 'outsider'), choreData()));
+    await denied(setDoc(chore(guest, 'guest'), choreData()));
+    await denied(getDoc(chore(eve, 'one-time')));
+    await denied(getDocs(collection(eve, `${path}/chores`)));
+    await denied(getDoc(chore(guest, 'one-time')));
+    await denied(setDoc(doc(alice, `${path}/chores/one-time/nested/bypass`), { any: true }));
+    await denied(getDoc(doc(alice, `${path}/chores/one-time/nested/bypass`)));
+    const invalidChores = [{ title: '' }, { title: ' \n\t' }, { title: 'x'.repeat(121) }, { title: 5 },
+      { assigneeUid: '' }, { assigneeUid: 'eve' }, { assigneeUid: null },
+      { assigneeLabel: 'Forged' }, { assigneeLabel: '' }, { assigneeLabel: 5 },
+      { dueDate: 'Today' }, { dueDate: null }, { dueDate: Timestamp.fromMillis(1) },
+      { dueDate: new Timestamp(Date.UTC(2026, 11, 5) / 1000, 1000) },
+      { repeat: 'monthly' }, { repeat: null }, { occurrence: 1 }, { occurrence: 0.5 },
+      { done: true }, { done: null }, { createdAt: Timestamp.fromMillis(1) }, { extra: true }];
+    for (const [index, change] of invalidChores.entries()) {
+      await denied(setDoc(chore(alice, `invalid-${index}`), { ...choreData(), ...change }));
+    }
+    for (const key of Object.keys(choreData())) {
+      const data = choreData();
+      delete data[key];
+      await denied(setDoc(chore(alice, `missing-${key}`), data));
+    }
+    async function completeChore(db, id, expectedOccurrence) {
+      await runTransaction(db, async tx => {
+        await tx.get(home(db));
+        const record = chore(db, id);
+        const before = (await tx.get(record)).data();
+        if (before.occurrence !== expectedOccurrence) return;
+        tx.update(record, { done: false, occurrence: expectedOccurrence + 1,
+          dueDate: Timestamp.fromMillis(before.dueDate.toMillis() + (before.repeat === 'daily' ? 1 : 7) * 86400000) });
+      });
+    }
+    await allowed(setDoc(chore(alice, 'alice-assigned'), { ...choreData('daily'),
+      assigneeUid: 'alice', assigneeLabel: 'alice@example.com' }));
+    for (const repeat of ['daily', 'weekly']) {
+      await allowed(setDoc(chore(alice, repeat), choreData(repeat)));
+      await denied(updateDoc(chore(alice, repeat), { done: true }));
+      await denied(updateDoc(chore(alice, repeat), { occurrence: 1 }));
+      await denied(updateDoc(chore(alice, repeat), { dueDate: Timestamp.fromMillis(Date.UTC(2026, 11, 6)) }));
+      await denied(updateDoc(chore(alice, repeat), { occurrence: 2,
+        dueDate: Timestamp.fromMillis(Date.UTC(2026, 11, 5 + (repeat === 'daily' ? 2 : 14))) }));
+      const completions = await Promise.allSettled([
+        completeChore(alice, repeat, 0), completeChore(bob, repeat, 0)
+      ]);
+      for (const [index, result] of completions.entries()) {
+        if (result.status === 'rejected') {
+          assert.ok(['aborted', 'permission-denied'].includes(result.reason.code));
+          await allowed(completeChore(index === 0 ? alice : bob, repeat, 0));
+        } else checks++;
+      }
+      await allowed(completeChore(bob, repeat, 0));
+      let data = (await getDoc(chore(alice, repeat))).data();
+      assert.equal(data.occurrence, 1);
+      assert.equal(data.done, false);
+      assert.equal(data.dueDate.toMillis(), Date.UTC(2026, 11, 5 + (repeat === 'daily' ? 1 : 7)));
+      checks++;
+      await denied(updateDoc(chore(alice, repeat), { occurrence: 1,
+        dueDate: Timestamp.fromMillis(Date.UTC(2026, 11, 5 + (repeat === 'daily' ? 1 : 7))) }));
+      await allowed(completeChore(alice, repeat, 1));
+      data = (await getDoc(chore(bob, repeat))).data();
+      assert.equal(data.occurrence, 2);
+      assert.equal(data.dueDate.toMillis(), Date.UTC(2026, 11, 5 + (repeat === 'daily' ? 2 : 14)));
+      checks++;
+    }
     await denied(getDoc(feature(eve)));
     await denied(setDoc(feature(eve), { title: 'Stolen' }));
     await denied(getDoc(feature(guest)));
@@ -221,6 +301,14 @@ async function main() {
     await allowed(getDoc(home(bob)));
     await allowed(getDoc(feature(bob)));
 
+    await denied(setDoc(chore(bob, 'departed-assignee'), { ...choreData(),
+      assigneeUid: 'alice', assigneeLabel: 'alice@example.com' }));
+    await allowed(updateDoc(chore(bob, 'one-time'), { done: true }));
+    await allowed(completeChore(bob, 'daily', 2));
+    assert.equal((await getDoc(chore(bob, 'alice-assigned'))).data().assigneeLabel, 'alice@example.com');
+    checks++;
+    await allowed(completeChore(bob, 'alice-assigned', 0));
+
     await denied(getDoc(expense(alice)));
     await denied(setDoc(expense(alice, 'left'), expenseData()));
     await allowed(getDoc(expense(bob, 'alice-paid')));
@@ -254,6 +342,7 @@ async function main() {
     await allowed(leave.commit());
     await denied(getDoc(home(bob)));
     await denied(getDoc(feature(bob)));
+    await denied(completeChore(bob, 'daily', 3));
     await denied(getDoc(expense(bob)));
     await denied(getDoc(member(bob, 'bob')));
     await denied(getDocs(collection(bob, `${path}/members`)));
@@ -292,6 +381,9 @@ async function main() {
     assert.equal((await getDoc(profileMember(eve, 'bob'))).data().displayName, 'Bob');
     assert.equal((await getDoc(profileMember(bob, 'eve'))).data().displayName, 'Eve');
     checks++;
+    const namedChore = doc(eve, `households/${profileCode}/chores/named`);
+    await allowed(setDoc(namedChore, { ...choreData(), assigneeLabel: 'Bob' }));
+    await denied(setDoc(doc(eve, `households/${profileCode}/chores/email-instead-of-name`), choreData()));
     await denied(getDoc(user(eve, 'bob')));
     await denied(getDoc(user(bob, 'eve')));
     await denied(getDoc(user(guest, 'eve')));

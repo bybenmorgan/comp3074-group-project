@@ -5,14 +5,112 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.Calendar
+import java.util.TimeZone
 
 class HouseholdBoardTest {
     @Test
     fun choresKeepMemberWrittenFieldsAndIgnoreBlankTitles() {
         val chore = parseChore("chore-1", mapOf("title" to "Sweep", "assigneeUid" to "bob", "done" to true), 5)
-        assertEquals(ChoreItem("chore-1", "Sweep", "bob", "", true, 5), chore)
+        assertEquals(ChoreItem("chore-1", "Sweep", "bob", "", true, 5, assigneeUid = "bob"), chore)
         assertNull(parseChore("blank", mapOf("title" to "  ")))
         assertNull(parseChore("", mapOf("title" to "Sweep")))
+    }
+
+    @Test
+    fun legacyChoresKeepDisplayTextAndOneTimeCompletion() {
+        val chore = parseChore("legacy", mapOf("title" to "Sweep", "assignee" to "Assigned to Bob",
+            "due" to "Today", "done" to true))!!
+        assertNull(chore.assigneeUid)
+        assertNull(chore.dueDateMillis)
+        assertEquals("Assigned to Bob", chore.assigneeName(emptyList()))
+        assertEquals("Today", chore.dueText())
+        assertEquals("none", chore.repeat)
+        assertFalse(choreCompletion(chore, false, 0).done)
+        assertTrue(choreCompletion(chore.copy(done = false), true, 0).done)
+    }
+
+    @Test
+    fun assigneeUsesUidRatherThanDuplicateNamesAndKeepsDepartedMemberFallback() {
+        val chore = parseChore("new", mapOf("title" to "Sweep", "assigneeUid" to "bob",
+            "assigneeLabel" to "Bob at creation", "dueDate" to choreDate(2026, 11, 5)))!!
+        val members = listOf(HouseholdMember("alice", "alice@example.com", "Bob"),
+            HouseholdMember("bob", "bob@example.com", "Robert"))
+        assertEquals("bob", chore.assigneeUid)
+        assertEquals("Robert", chore.assigneeName(members))
+        assertEquals("bob@example.com", chore.assigneeName(listOf(HouseholdMember("bob", "bob@example.com"))))
+        assertEquals("Bob at creation", chore.assigneeName(members.take(1)))
+        assertEquals("none", chore.repeat)
+    }
+
+    @Test
+    fun dueDatesOrderAcrossMonthsBeforeUndatedLegacyChores() {
+        val later = ChoreItem("later", "Sweep", "Bob", "", false, dueDateMillis = choreDate(2027, 0, 1))
+        val earlier = later.copy(id = "earlier", dueDateMillis = choreDate(2026, 11, 31))
+        val legacy = later.copy(id = "legacy", dueDateMillis = null, due = "Today")
+        assertEquals(listOf("earlier", "later", "legacy"), sortedChores(listOf(legacy, later, earlier)).map { it.id })
+    }
+
+    @Test
+    fun recurringChoreParsingKeepsTheOccurrenceAndRejectsInvalidSchedules() {
+        val fields = mapOf("title" to "Sweep", "assigneeUid" to "bob", "assigneeLabel" to "Bob",
+            "dueDate" to choreDate(2026, 11, 5), "repeat" to "weekly", "occurrence" to 3L)
+        val chore = parseChore("weekly", fields)!!
+        assertEquals("weekly", chore.repeat)
+        assertEquals(3L, chore.occurrence)
+        assertEquals(choreDate(2026, 11, 5), chore.dueDateMillis)
+        assertNull(parseChore("invalid", fields + ("repeat" to "monthly")))
+        assertNull(parseChore("invalid", fields + ("dueDate" to 1L)))
+        assertNull(parseChore("invalid", fields - "dueDate"))
+    }
+
+    @Test
+    fun dailyAndWeeklyAdvanceFromScheduledDateAcrossLeapDaysAndYears() {
+        val daily = ChoreItem("daily", "Sweep", "Bob", "", false,
+            dueDateMillis = choreDate(2028, 1, 28), repeat = "daily")
+        val leapDay = choreCompletion(daily, true, 0)
+        assertEquals(choreDate(2028, 1, 29), leapDay.dueDateMillis)
+        assertEquals(choreDate(2028, 2, 1), choreCompletion(leapDay, true, 1).dueDateMillis)
+        val weekly = daily.copy(dueDateMillis = choreDate(2026, 11, 29), repeat = "weekly")
+        assertEquals(choreDate(2027, 0, 5), choreCompletion(weekly, true, 0).dueDateMillis)
+        assertFalse(leapDay.done)
+        assertEquals(1L, leapDay.occurrence)
+        assertEquals(daily, choreCompletion(daily, false, 0))
+    }
+
+    @Test
+    fun retryAndStaleCompletionsCannotAdvanceTheSameOccurrenceTwice() {
+        for (repeat in listOf("daily", "weekly")) {
+            val original = ChoreItem("repeat", "Sweep", "Bob", "", false,
+                dueDateMillis = choreDate(2026, 11, 5), repeat = repeat)
+            val advanced = choreCompletion(original, true, 0)
+            assertEquals(advanced, choreCompletion(advanced, true, 0))
+            val second = choreCompletion(advanced, true, 1)
+            assertEquals(2L, second.occurrence)
+            assertEquals(second, choreCompletion(second, true, 0))
+        }
+    }
+
+    @Test
+    fun calendarDatesValidateAndIgnoreDaylightSavingAndDisplayTimezone() {
+        assertNull(choreDate(2026, 1, 29))
+        assertNull(choreDate(2026, 12, 1))
+        assertFalse(validChoreDate(null))
+        assertFalse(validChoreDate(1L))
+        assertFalse(validChoreRepeat("monthly"))
+        val previousZone = TimeZone.getDefault()
+        val expectedText = choreDateText(choreDate(2026, Calendar.MARCH, 8)!!)
+        try {
+            for (zone in listOf("America/Halifax", "Pacific/Honolulu", "Pacific/Auckland")) {
+                TimeZone.setDefault(TimeZone.getTimeZone(zone))
+                val before = choreDate(2026, Calendar.MARCH, 8)!!
+                val chore = ChoreItem("dst", "Sweep", "Bob", "", false, dueDateMillis = before, repeat = "daily")
+                assertEquals(choreDate(2026, Calendar.MARCH, 9), choreCompletion(chore, true, 0).dueDateMillis)
+                assertEquals(expectedText, chore.dueText())
+            }
+        } finally {
+            TimeZone.setDefault(previousZone)
+        }
     }
 
     @Test
