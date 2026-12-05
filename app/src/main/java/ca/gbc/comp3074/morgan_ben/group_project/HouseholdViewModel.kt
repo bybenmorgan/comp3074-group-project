@@ -19,6 +19,11 @@ class HouseholdViewModel : ViewModel() {
         private set
     var error: Int? = null
         private set
+    var profileName: String? = null
+    var savedProfileName: String? = null
+        private set
+    var savingProfile = false
+        private set
 
     init {
         HouseholdSession.current()
@@ -35,6 +40,7 @@ class HouseholdViewModel : ViewModel() {
             busy = false
             if (task.isSuccessful) {
                 HouseholdSession.accept(uid, version, task.result)
+                if (profileName == null) profileName = task.result.displayName.orEmpty()
                 resolved = true
                 refreshRequired = false
             } else {
@@ -64,34 +70,46 @@ class HouseholdViewModel : ViewModel() {
 
     fun select(id: String) = write { store.select(id) }
     fun leave(id: String) = write { store.leave(id) }
+    fun saveProfile(name: String) {
+        val normalized = normalizedDisplayName(name) ?: return fail(R.string.profile_name_invalid)
+        write(savedName = normalized) { store.saveProfile(normalized) }
+    }
+
     fun pet(household: Household, hasPet: Boolean, name: String) {
         if (name.length > 80) return fail(R.string.household_pet_name_invalid)
         write { store.updatePet(household.id, hasPet, name) }
     }
 
-    private fun write(joining: Boolean = false, action: () -> Task<Unit>) {
+    private fun write(joining: Boolean = false, savedName: String? = null, action: () -> Task<Unit>) {
         if (busy || !resolved || refreshRequired || !HouseholdSession.isCurrent(uid, version)) return
         busy = true
+        savingProfile = savedName != null
         error = null
         notifyUi()
         val task = try {
             action()
         } catch (exception: Exception) {
             busy = false
-            error = requestError(exception)
+            savingProfile = false
+            error = if (savedName != null) R.string.profile_save_failed else requestError(exception)
             notifyUi()
             return
         }
         task.addOnCompleteListener { task ->
             if (!HouseholdSession.isCurrent(uid, version)) return@addOnCompleteListener
             busy = false
+            savingProfile = false
             if (task.isSuccessful) {
+                if (savedName != null) {
+                    profileName = savedName
+                    savedProfileName = savedName
+                }
                 refreshRequired = true
                 HouseholdSession.invalidateMembership()
                 load()
             } else {
                 val code = (task.exception as? FirebaseFirestoreException)?.code
-                error = if (joining && code in listOf(
+                error = if (savedName != null) R.string.profile_save_failed else if (joining && code in listOf(
                         FirebaseFirestoreException.Code.NOT_FOUND,
                         FirebaseFirestoreException.Code.PERMISSION_DENIED
                     )) R.string.household_code_not_found else requestError(task.exception)

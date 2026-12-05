@@ -17,8 +17,10 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.SwitchCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.widget.doAfterTextChanged
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.textfield.TextInputLayout
 import com.google.firebase.auth.FirebaseAuth
 
 class SettingsActivity : AppCompatActivity() {
@@ -40,6 +42,20 @@ class SettingsActivity : AppCompatActivity() {
         watchAccount()
         bindHomeButton()
         onBackPressedDispatcher.addCallback(this, pendingBack)
+        val profileName = findViewById<EditText>(R.id.profile_name)
+        val profileNameLayout = findViewById<TextInputLayout>(R.id.profile_name_layout)
+        findViewById<TextView>(R.id.profile_email).text = FirebaseAuth.getInstance().currentUser?.email
+        profileName.doAfterTextChanged {
+            request.profileName = it.toString()
+            profileNameLayout.error = null
+            renderProfile()
+        }
+        findViewById<MaterialButton>(R.id.profile_save).setOnClickListener {
+            val name = profileName.text.toString()
+            if (normalizedDisplayName(name) == null) {
+                profileNameLayout.error = getString(R.string.profile_name_invalid)
+            } else request.saveProfile(name)
+        }
         findViewById<MaterialButton>(R.id.add_household).setOnClickListener { showAddDialog() }
         findViewById<MaterialButton>(R.id.settings_join_household).setOnClickListener { showJoinDialog() }
         findViewById<MaterialButton>(R.id.household_retry).setOnClickListener { request.load() }
@@ -58,7 +74,8 @@ class SettingsActivity : AppCompatActivity() {
         if (!request.resolved && !request.busy && request.error == null) request.load()
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.settings_main)) { v, insets ->
             val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
+            val keyboard = insets.getInsets(WindowInsetsCompat.Type.ime())
+            v.setPadding(systemBars.left, systemBars.top, systemBars.right, maxOf(systemBars.bottom, keyboard.bottom))
             insets
         }
     }
@@ -122,6 +139,7 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun renderList() {
         if (isFinishing) return
+        renderProfile()
         pendingBack.isEnabled = request.busy
         val membership = HouseholdSession.current()
         val enabled = request.resolved && !request.busy && !request.refreshRequired
@@ -132,13 +150,20 @@ class SettingsActivity : AppCompatActivity() {
         findViewById<View>(R.id.household_retry).visibility =
             if (!request.busy) View.VISIBLE else View.GONE
         findViewById<TextView>(R.id.household_status).apply {
-            text = request.error?.let(::getString) ?: if (request.busy) getString(R.string.household_loading) else ""
+            text = request.error?.let(::getString) ?: when {
+                request.savingProfile -> getString(R.string.profile_saving)
+                request.busy -> getString(R.string.household_loading)
+                else -> ""
+            }
             visibility = if (text.isEmpty()) View.GONE else View.VISIBLE
         }
         findViewById<TextView>(R.id.current_household_name).text = membership?.active?.name.orEmpty()
         findViewById<TextView>(R.id.household_invite_code).text = membership?.active?.id.orEmpty()
         findViewById<TextView>(R.id.household_members).text =
-            membership?.active?.members.orEmpty().joinToString("\n") { it.label }
+            membership?.active?.members.orEmpty().joinToString("\n") { it.name }
+        findViewById<TextView>(R.id.household_admin).text = membership?.active?.creator?.let {
+            getString(R.string.household_admin_is, it.name)
+        } ?: getString(R.string.household_admin_unspecified)
         val list = findViewById<LinearLayout>(R.id.household_list)
         list.removeAllViews()
         membership?.households.orEmpty().forEach { household ->
@@ -177,6 +202,21 @@ class SettingsActivity : AppCompatActivity() {
         }
         if (resumed && request.resolved && !request.busy && !request.refreshRequired &&
             request.error == null && membership?.active == null) openHouseholdSetup()
+    }
+
+    private fun renderProfile() {
+        val name = findViewById<EditText>(R.id.profile_name)
+        request.profileName?.let { if (name.text.toString() != it) name.setText(it) }
+        val enabled = request.resolved && !request.busy && !request.refreshRequired
+        name.isEnabled = enabled
+        findViewById<MaterialButton>(R.id.profile_save).apply {
+            isEnabled = enabled
+            setText(if (request.savingProfile) R.string.profile_saving else R.string.profile_save)
+        }
+        findViewById<View>(R.id.profile_saved).visibility =
+            if (!request.busy && request.error == null && request.savedProfileName != null &&
+                request.savedProfileName == request.profileName)
+                View.VISIBLE else View.GONE
     }
 
     private fun showPetDialog(household: Household, enable: Boolean = household.hasPet) {

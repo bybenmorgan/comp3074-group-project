@@ -10,11 +10,18 @@ service cloud.firestore {
         get(/databases/$(database)/documents/households/$(householdId)).data.memberUids;
     }
 
+    function validDisplayName(data) {
+      return !('displayName' in data) || (data.displayName is string
+        && data.displayName.size() > 0 && data.displayName.size() <= 80
+        && data.displayName.matches('\\S([\\s\\S]*\\S)?'));
+    }
+
     match /users/{uid} {
       allow read: if signedIn() && request.auth.uid == uid;
       allow create, update: if signedIn() && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['activeHouseholdId'])
-        && (request.resource.data.activeHouseholdId == null
+        && request.resource.data.keys().hasOnly(['activeHouseholdId', 'displayName'])
+        && validDisplayName(request.resource.data)
+        && (!('activeHouseholdId' in request.resource.data) || request.resource.data.activeHouseholdId == null
           || (request.resource.data.activeHouseholdId is string
             && request.auth.uid in getAfter(/databases/$(database)/documents/households/$(request.resource.data.activeHouseholdId)).data.memberUids));
       allow delete: if false;
@@ -25,7 +32,8 @@ service cloud.firestore {
       function validDetails() {
         let data = request.resource.data;
         return data.keys().hasAll(['name', 'hasPet', 'petName', 'memberUids'])
-          && data.keys().hasOnly(['name', 'hasPet', 'petName', 'memberUids'])
+          && data.keys().hasOnly(['name', 'hasPet', 'petName', 'memberUids', 'creatorUid'])
+          && (!('creatorUid' in data) || data.creatorUid is string)
           && data.name is string && data.name.size() > 0 && data.name.size() <= 80
           && data.hasPet is bool
           && data.petName is string && data.petName.size() <= 80
@@ -48,7 +56,8 @@ service cloud.firestore {
 
       allow read: if signedIn() && request.auth.uid in resource.data.memberUids;
       allow create: if signedIn() && householdId.matches('[A-Za-z0-9]{20}')
-        && validDetails() && request.resource.data.memberUids == [request.auth.uid];
+        && validDetails() && request.resource.data.memberUids == [request.auth.uid]
+        && request.resource.data.creatorUid == request.auth.uid;
       allow update: if signedIn() && validDetails() && (
         (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberUids'])
           && (selfJoin() || selfLeave()))
@@ -61,7 +70,8 @@ service cloud.firestore {
         allow read: if member(householdId);
         allow create, update: if signedIn() && request.auth.uid == uid
           && request.auth.uid in getAfter(/databases/$(database)/documents/households/$(householdId)).data.memberUids
-          && request.resource.data.keys().hasOnly(['label'])
+          && request.resource.data.keys().hasOnly(['label', 'displayName'])
+          && validDisplayName(request.resource.data)
           && request.resource.data.label is string
           && request.resource.data.label.size() > 0
           && request.resource.data.label == request.auth.token.email;

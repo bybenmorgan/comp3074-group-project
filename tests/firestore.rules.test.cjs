@@ -1,7 +1,7 @@
 const { readFileSync } = require('node:fs');
 const { resolve } = require('node:path');
 const { initializeTestEnvironment, assertFails, assertSucceeds } = require('@firebase/rules-unit-testing');
-const { doc, setDoc, getDoc, updateDoc, deleteDoc, arrayUnion, arrayRemove,
+const { doc, setDoc, getDoc, updateDoc, deleteDoc, deleteField, arrayUnion, arrayRemove,
   collection, getDocs, query, where, writeBatch, runTransaction, serverTimestamp,
   Timestamp, orderBy } = require('firebase/firestore');
 const assert = require('node:assert/strict');
@@ -31,7 +31,10 @@ async function main() {
     const home = db => doc(db, path);
     const user = (db, uid) => doc(db, `users/${uid}`);
     const member = (db, uid) => doc(db, `${path}/members/${uid}`);
-    const details = { name: 'Home', hasPet: false, petName: '', memberUids: ['alice'] };
+    const details = { name: 'Home', hasPet: false, petName: '', memberUids: ['alice'], creatorUid: 'alice' };
+
+    assert.equal((await getDoc(user(alice, 'alice'))).exists(), false);
+    checks++;
 
     await allowed(runTransaction(alice, async tx => {
       await tx.get(user(alice, 'alice'));
@@ -40,6 +43,15 @@ async function main() {
       tx.set(member(alice, 'alice'), { label: 'alice@example.com' });
     }));
     await allowed(getDoc(home(alice)));
+    assert.equal((await getDoc(home(alice))).data().creatorUid, 'alice');
+    assert.equal((await getDoc(user(alice, 'alice'))).data().displayName, undefined);
+    checks++;
+    const { creatorUid, ...legacyDetails } = details;
+    await denied(setDoc(doc(alice, `households/${second}`), legacyDetails));
+    await denied(setDoc(doc(alice, `households/${second}`), { ...details, creatorUid: 'bob' }));
+    await denied(setDoc(doc(alice, `households/${second}`), { ...details, creatorUid: null }));
+    await denied(updateDoc(home(alice), { creatorUid: 'bob' }));
+    await denied(updateDoc(home(alice), { creatorUid: deleteField() }));
     await denied(getDoc(home(guest)));
     await denied(getDoc(home(eve)));
     await denied(getDocs(collection(eve, 'households')));
@@ -96,6 +108,8 @@ async function main() {
     assert.deepEqual((await getDoc(home(bob))).data().memberUids, ['alice', 'bob']);
     checks++;
     await denied(updateDoc(home(bob), { memberUids: arrayRemove('alice') }));
+    await denied(updateDoc(home(bob), { creatorUid: 'bob' }));
+    await denied(updateDoc(home(bob), { creatorUid: deleteField() }));
     await denied(updateDoc(doc(eve, 'households/ZZZZZZZZZZZZZZZZZZZZ'), { memberUids: arrayUnion('eve') }));
     await allowed(updateDoc(home(bob), { hasPet: true, petName: 'Milo' }));
     await denied(updateDoc(home(bob), { petName: 'a'.repeat(81) }));
@@ -171,7 +185,14 @@ async function main() {
     await denied(updateDoc(home(guest), { memberUids: arrayUnion('guest') }));
 
     // multiple households and private selection don't affect other members
-    await allowed(setDoc(doc(alice, `households/${second}`), details));
+    await env.withSecurityRulesDisabled(async context => {
+      await setDoc(doc(context.firestore(), `households/${second}`), legacyDetails);
+    });
+    await allowed(getDoc(doc(alice, `households/${second}`)));
+    await allowed(updateDoc(doc(alice, `households/${second}`), { hasPet: true, petName: 'Legacy pet' }));
+    await denied(updateDoc(doc(alice, `households/${second}`), { creatorUid: 'alice' }));
+    assert.equal((await getDoc(doc(alice, `households/${second}`))).data().creatorUid, undefined);
+    checks++;
     const singleExpense = doc(alice, `households/${second}/expenses/legacy-label`);
     await allowed(setDoc(singleExpense, { ...expenseData(), payerUid: 'alice', payerLabel: 'alice',
       participantUids: ['alice'] }));
@@ -246,6 +267,86 @@ async function main() {
       assert.equal((await getDoc(member(context.firestore(), 'alice'))).data().label, 'alice@example.com');
       assert.equal((await getDoc(member(context.firestore(), 'bob'))).data().label, 'bob@example.com');
     });
+    checks++;
+
+    const profileCode = 'P'.repeat(20);
+    const profileHome = db => doc(db, `households/${profileCode}`);
+    const profileMember = (db, uid) => doc(db, `households/${profileCode}/members/${uid}`);
+    await allowed(setDoc(user(eve, 'eve'), { displayName: 'Eve' }));
+    await allowed(runTransaction(eve, async tx => {
+      const profile = await tx.get(user(eve, 'eve'));
+      tx.set(profileHome(eve), { ...details, memberUids: ['eve'], creatorUid: 'eve' });
+      tx.set(user(eve, 'eve'), { activeHouseholdId: profileCode }, { merge: true });
+      tx.set(profileMember(eve, 'eve'), { label: 'eve@example.com', displayName: profile.data().displayName });
+    }));
+    assert.equal((await getDoc(profileHome(eve))).data().creatorUid, 'eve');
+    assert.equal((await getDoc(profileMember(eve, 'eve'))).data().displayName, 'Eve');
+    checks++;
+    await allowed(updateDoc(user(bob, 'bob'), { displayName: 'Bob' }));
+    await allowed(runTransaction(bob, async tx => {
+      const profile = await tx.get(user(bob, 'bob'));
+      tx.update(profileHome(bob), { memberUids: arrayUnion('bob') });
+      tx.set(user(bob, 'bob'), { activeHouseholdId: profileCode }, { merge: true });
+      tx.set(profileMember(bob, 'bob'), { label: 'bob@example.com', displayName: profile.data().displayName });
+    }));
+    assert.equal((await getDoc(profileMember(eve, 'bob'))).data().displayName, 'Bob');
+    assert.equal((await getDoc(profileMember(bob, 'eve'))).data().displayName, 'Eve');
+    checks++;
+    await denied(getDoc(user(eve, 'bob')));
+    await denied(getDoc(user(bob, 'eve')));
+    await denied(getDoc(user(guest, 'eve')));
+    await denied(updateDoc(user(eve, 'bob'), { displayName: 'Stolen' }));
+    await denied(setDoc(user(bob, 'eve'), { displayName: 'Stolen' }));
+    await denied(updateDoc(profileMember(eve, 'bob'), { displayName: 'Stolen' }));
+    await denied(setDoc(profileMember(bob, 'eve'), { label: 'eve@example.com', displayName: 'Stolen' }));
+    await denied(deleteDoc(user(eve, 'eve')));
+    await denied(updateDoc(profileHome(bob), { creatorUid: 'bob' }));
+
+    for (const displayName of ['', ' ', '\t\n', ' leading', 'trailing ', '\nAlice\n', 'a'.repeat(81), null, 123]) {
+      await denied(updateDoc(user(bob, 'bob'), { displayName }));
+      await denied(updateDoc(profileMember(bob, 'bob'), { displayName }));
+    }
+    for (const displayName of ['B', 'b'.repeat(80), 'Élodie 王']) {
+      await allowed(updateDoc(user(bob, 'bob'), { displayName }));
+      await allowed(updateDoc(profileMember(bob, 'bob'), { displayName }));
+    }
+    await denied(updateDoc(user(bob, 'bob'), { displayName: 'Bob', role: 'admin' }));
+    await denied(updateDoc(profileMember(bob, 'bob'), { displayName: 'Bob', role: 'admin' }));
+    await denied(updateDoc(profileMember(bob, 'bob'), { label: 'Bob', displayName: 'Bob' }));
+
+    const profileExpense = (db, id) => doc(db, `households/${profileCode}/expenses/${id}`);
+    const namedExpense = () => ({ ...expenseData(), creatorUid: 'eve', participantUids: ['eve', 'bob'] });
+    await allowed(setDoc(profileExpense(eve, 'before-rename'), namedExpense()));
+    await allowed(runTransaction(bob, async tx => {
+      const profile = await tx.get(user(bob, 'bob'));
+      tx.update(doc(bob, `households/${second}`), { memberUids: arrayUnion('bob') });
+      tx.set(doc(bob, `households/${second}/members/bob`),
+        { label: 'bob@example.com', displayName: profile.data().displayName });
+    }));
+    await allowed(runTransaction(bob, async tx => {
+      await tx.get(user(bob, 'bob'));
+      await tx.get(profileHome(bob));
+      await tx.get(doc(bob, `households/${second}`));
+      tx.set(user(bob, 'bob'), { displayName: 'Robert' }, { merge: true });
+      tx.set(profileMember(bob, 'bob'), { label: 'bob@example.com', displayName: 'Robert' });
+      tx.set(doc(bob, `households/${second}/members/bob`), { label: 'bob@example.com', displayName: 'Robert' });
+    }));
+    assert.equal((await getDoc(user(bob, 'bob'))).data().activeHouseholdId, profileCode);
+    assert.equal((await getDoc(profileMember(eve, 'bob'))).data().displayName, 'Robert');
+    assert.equal((await getDoc(doc(alice, `households/${second}/members/bob`))).data().displayName, 'Robert');
+    assert.equal((await getDoc(profileExpense(eve, 'before-rename'))).data().payerLabel, 'bob@example.com');
+    checks++;
+    await allowed(setDoc(profileExpense(eve, 'after-rename'), namedExpense()));
+    await denied(setDoc(profileExpense(eve, 'name-is-not-email'), { ...namedExpense(), payerLabel: 'Robert' }));
+
+    await allowed(updateDoc(profileMember(bob, 'bob'), { displayName: deleteField() }));
+    await allowed(runTransaction(bob, async tx => {
+      const profile = await tx.get(user(bob, 'bob'));
+      tx.set(profileMember(bob, 'bob'), { label: 'bob@example.com', displayName: profile.data().displayName });
+    }));
+    assert.equal((await getDoc(profileMember(eve, 'bob'))).data().displayName, 'Robert');
+    assert.equal((await getDoc(profileHome(eve))).data().creatorUid, 'eve');
+    assert.equal((await getDoc(doc(bob, `households/${second}`))).data().creatorUid, undefined);
     checks++;
     console.log(`Passed ${checks} Firestore emulator checks.`);
   } finally {

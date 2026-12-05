@@ -1,4 +1,12 @@
 <resources>
+    <string name="profile_display_name">Display name</string>
+    <string name="profile_name_invalid">Enter a display name between 1 and 80 characters, excluding surrounding spaces.</string>
+    <string name="profile_save">Save display name</string>
+    <string name="profile_saving">Saving display name…</string>
+    <string name="profile_saved">Display name saved.</string>
+    <string name="profile_save_failed">Could not save your display name. Check your connection and try saving again.</string>
+    <string name="household_admin_is">Household admin: %1$s</string>
+    <string name="household_admin_unspecified">Household admin: unspecified</string>
     <string name="household_loading">Loading your households…</string>
     <string name="household_empty">You haven’t joined a household yet. Create one or enter an invite code.</string>
     <string name="household_refresh">Refresh households</string>
