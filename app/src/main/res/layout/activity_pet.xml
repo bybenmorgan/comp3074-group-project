@@ -46,7 +46,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
                         android:textAppearance="@style/TextAppearance.Household.Body"
-                        tools:text="Milo · 1 of 4 done today" />
+                        tools:text="Milo · 1 of 5 done today" />
                 </LinearLayout>
 
                 <com.google.android.material.card.MaterialCardView
@@ -76,7 +76,7 @@
                 android:layout_height="8dp"
                 android:layout_marginTop="14dp"
                 android:indeterminate="false"
-                android:max="4"
+                android:max="5"
                 android:progressDrawable="@drawable/bg_progress" />
 
             <TextView
@@ -148,6 +148,69 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="16dp"
+                        android:text="@string/pet_medication"
+                        android:textAppearance="@style/TextAppearance.Household.Heading"
+                        android:textSize="22sp" />
+
+                    <include
+                        android:id="@+id/task_medication"
+                        layout="@layout/item_pet_task"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <com.google.android.material.card.MaterialCardView
+                style="@style/Widget.Household.Card"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/pet_recent_activity"
+                        android:textAppearance="@style/TextAppearance.Household.Heading"
+                        android:textSize="22sp" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="@string/pet_history_note"
+                        android:textAppearance="@style/TextAppearance.Household.Caption" />
+
+                    <TextView
+                        android:id="@+id/pet_last_walked"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:textAppearance="@style/TextAppearance.Household.Body" />
+
+                    <TextView
+                        android:id="@+id/pet_last_fed"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:textAppearance="@style/TextAppearance.Household.Body" />
+
+                    <LinearLayout
+                        android:id="@+id/pet_history_list"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 

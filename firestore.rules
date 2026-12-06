@@ -153,8 +153,47 @@ service cloud.firestore {
         allow delete: if false;
       }
 
+      match /petHistory/{activityId} {
+        function validActivity() {
+          let data = request.resource.data;
+          let daily = /databases/$(database)/documents/households/$(householdId)/petCare/daily;
+          let after = getAfter(daily).data;
+          let person = /databases/$(database)/documents/households/$(householdId)/members/$(request.auth.uid);
+          return data.keys().hasAll(['key', 'checked', 'uid', 'by', 'day', 'at', 'previousId'])
+            && data.keys().hasOnly(['key', 'checked', 'uid', 'by', 'day', 'at', 'previousId'])
+            && data.key in ['morning_walk', 'night_walk', 'breakfast', 'dinner', 'medication']
+            && data.checked is bool && data.uid == request.auth.uid
+            && data.by is string && data.by.size() > 0 && data.by.size() <= 320
+            && data.by == (exists(person)
+              ? get(person).data.get('displayName', get(person).data.label) : request.auth.token.email)
+            && data.day is string && data.day.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+            && data.at == request.time && data.previousId is string
+            && data.previousId == (exists(daily) && get(daily).data.get('day', '') == data.day
+              ? get(daily).data.get(data.key + 'ActivityId', '') : '')
+            && after.day == data.day && after[data.key] == data.checked
+            && after.lastActivityId == activityId && after[data.key + 'ActivityId'] == activityId;
+        }
+
+        allow read: if member(householdId);
+        allow create: if member(householdId) && validActivity();
+        allow update, delete: if false;
+      }
+
+      match /petCare/{documentId} {
+        function hasNewActivity() {
+          let activityId = request.resource.data.lastActivityId;
+          let activity = /databases/$(database)/documents/households/$(householdId)/petHistory/$(activityId);
+          return !exists(activity) && getAfter(activity).data.uid == request.auth.uid
+            && getAfter(activity).data.at == request.time;
+        }
+
+        allow read: if member(householdId);
+        allow create, update: if documentId == 'daily' && member(householdId) && hasNewActivity();
+        allow delete: if false;
+      }
+
       match /{collection}/{document=**} {
-        allow read, write: if !(collection in ['members', 'expenses', 'chores']) && member(householdId);
+        allow read, write: if !(collection in ['members', 'expenses', 'chores', 'petHistory', 'petCare']) && member(householdId);
       }
     }
   }

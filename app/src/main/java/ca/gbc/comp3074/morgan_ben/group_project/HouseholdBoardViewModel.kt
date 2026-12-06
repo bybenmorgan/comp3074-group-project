@@ -16,6 +16,8 @@ class HouseholdBoardViewModel : ViewModel() {
         private set
     var pet = PetCareState()
         private set
+    var petHistory = emptyList<PetActivityRecord>()
+        private set
     var loading = false
         private set
     var saving = false
@@ -48,7 +50,7 @@ class HouseholdBoardViewModel : ViewModel() {
         data class GroceryChecked(val id: String, val checked: Boolean) : Pending()
         data class RenameGrocery(val id: String, val name: String) : Pending()
         data class DeleteGroceries(val ids: List<String>) : Pending()
-        data class PetTask(val key: String, val checked: Boolean, val by: String) : Pending()
+        data class PetTask(val operationId: String, val day: String, val key: String, val checked: Boolean) : Pending()
         data class AddAppointment(val item: AppointmentItem) : Pending()
     }
 
@@ -84,6 +86,7 @@ class HouseholdBoardViewModel : ViewModel() {
             this.groceries = emptyList()
             appointments = emptyList()
             this.pet = PetCareState()
+            petHistory = emptyList()
             ready = false
         } else if (saving) return
         val ticket = ++request
@@ -176,11 +179,11 @@ class HouseholdBoardViewModel : ViewModel() {
 
     fun setPetTask(key: String, checked: Boolean) {
         if (!canEdit || !validPetTask(key)) return
-        val label = HouseholdSession.current()?.active?.members
-            ?.firstOrNull { it.uid == uid }?.label?.trim().orEmpty()
-            .ifEmpty { FirebaseAuth.getInstance().currentUser?.email.orEmpty() }
-            .take(120)
-        pending = Pending.PetTask(key, checked, label)
+        if (pet.day != HouseholdRepository.todayKey()) {
+            refresh(includeChores, includeGroceries, includePet)
+            return
+        }
+        pending = Pending.PetTask(newId(), pet.day, key, checked)
         commit()
     }
 
@@ -219,6 +222,7 @@ class HouseholdBoardViewModel : ViewModel() {
         if (includePet) {
             appointments = board.appointments
             pet = board.pet
+            petHistory = board.petHistory
         }
     }
 
@@ -261,7 +265,7 @@ class HouseholdBoardViewModel : ViewModel() {
         is Pending.GroceryChecked -> remote.setGroceryChecked(id, checked)
         is Pending.RenameGrocery -> remote.renameGrocery(id, name)
         is Pending.DeleteGroceries -> remote.deleteGroceries(ids)
-        is Pending.PetTask -> remote.setPetTask(key, checked, by)
+        is Pending.PetTask -> remote.setPetTask(operationId, day, key, checked)
         is Pending.AddAppointment -> remote.addAppointment(item)
     }
 

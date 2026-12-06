@@ -101,6 +101,7 @@ class PetActivity : AppCompatActivity() {
         val done = row.findViewById<TextView>(R.id.pet_task_done)
         updateCheck(check, done, title, record.done)
         row.setOnClickListener { board.setPetTask(key, !record.done) }
+        row.isEnabled = board.canEdit
     }
 
     private fun doneBy(record: PetTaskRecord): String {
@@ -197,6 +198,13 @@ class PetActivity : AppCompatActivity() {
             getString(R.string.pet_dinner),
             getString(R.string.pet_dinner_detail)
         )
+        bindTask(
+            R.id.task_medication,
+            HouseholdRepository.PET_MEDICATION,
+            getString(R.string.pet_medication),
+            getString(R.string.pet_medication_detail)
+        )
+        renderHistory()
         val list = findViewById<LinearLayout>(R.id.appointment_list)
         val empty = findViewById<TextView>(R.id.appointment_empty)
         list.removeAllViews()
@@ -212,17 +220,12 @@ class PetActivity : AppCompatActivity() {
             if (board.error != null && !board.loading && !board.saving) View.VISIBLE else View.GONE
         findViewById<MaterialButton>(R.id.pet_discard).visibility =
             if (board.failedSave) View.VISIBLE else View.GONE
-        val doneCount = listOf(
-            HouseholdRepository.PET_MORNING_WALK,
-            HouseholdRepository.PET_NIGHT_WALK,
-            HouseholdRepository.PET_BREAKFAST,
-            HouseholdRepository.PET_DINNER
-        ).count { board.ready && board.pet.checked(it) }
+        val doneCount = petTaskKeys.count { board.ready && board.pet.checked(it) }
         val status = when {
             !board.ready -> getString(R.string.list_loading)
             doneCount == 0 -> getString(R.string.pet_today_none)
-            doneCount == 4 -> getString(R.string.pet_today_all)
-            else -> getString(R.string.pet_today_some, doneCount, 4)
+            doneCount == petTaskKeys.size -> getString(R.string.pet_today_all)
+            else -> getString(R.string.pet_today_some, doneCount, petTaskKeys.size)
         }
         findViewById<TextView>(R.id.pet_name_label).text = getString(
             R.string.pet_header_status,
@@ -231,7 +234,7 @@ class PetActivity : AppCompatActivity() {
         )
         findViewById<ProgressBar>(R.id.pet_progress).progress = if (board.ready) doneCount else 0
         findViewById<TextView>(R.id.pet_today_status).text =
-            if (!board.ready) status else getString(R.string.pet_today_count, doneCount, 4)
+            if (!board.ready) status else getString(R.string.pet_today_count, doneCount, petTaskKeys.size)
         val inflater = LayoutInflater.from(this)
         appointments.forEach { item ->
             val row = inflater.inflate(R.layout.item_pet_appointment, list, false)
@@ -239,6 +242,44 @@ class PetActivity : AppCompatActivity() {
             row.findViewById<TextView>(R.id.appointment_time).text = item.time
             row.findViewById<TextView>(R.id.appointment_date).text = item.date
             list.addView(row)
+        }
+    }
+
+    private fun renderHistory() {
+        val history = if (board.ready) board.petHistory else emptyList()
+        val list = findViewById<LinearLayout>(R.id.pet_history_list)
+        list.removeAllViews()
+        fun addLine(text: String) {
+            list.addView(TextView(this).apply {
+                setTextAppearance(R.style.TextAppearance_Household_Caption)
+                setPadding(0, (8 * resources.displayMetrics.density).toInt(), 0, 0)
+                this.text = text
+            })
+        }
+        if (board.ready && history.isEmpty() && board.error == null) addLine(getString(R.string.pet_no_activity))
+        val format = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
+        fun details(record: PetActivityRecord): String = getString(
+            R.string.pet_task_by, record.by, format.format(Date(record.atMillis))
+        )
+        fun lastText(keys: List<String>): String = when {
+            !board.ready -> getString(R.string.list_loading)
+            else -> lastPetActivity(history, keys)?.let(::details)
+                ?: getString(R.string.pet_no_recent_completion)
+        }
+        findViewById<TextView>(R.id.pet_last_walked).text = getString(R.string.pet_last_walked,
+            lastText(listOf(HouseholdRepository.PET_MORNING_WALK, HouseholdRepository.PET_NIGHT_WALK)))
+        findViewById<TextView>(R.id.pet_last_fed).text = getString(R.string.pet_last_fed,
+            lastText(listOf(HouseholdRepository.PET_BREAKFAST, HouseholdRepository.PET_DINNER)))
+        history.forEach { record ->
+            val title = getString(when (record.key) {
+                HouseholdRepository.PET_MORNING_WALK -> R.string.pet_morning_walk
+                HouseholdRepository.PET_NIGHT_WALK -> R.string.pet_night_walk
+                HouseholdRepository.PET_BREAKFAST -> R.string.pet_breakfast
+                HouseholdRepository.PET_DINNER -> R.string.pet_dinner
+                else -> R.string.pet_medication
+            })
+            addLine(getString(if (record.checked) R.string.pet_activity_done else R.string.pet_activity_corrected,
+                title, record.by, format.format(Date(record.atMillis))))
         }
     }
 

@@ -161,6 +161,78 @@ class HouseholdBoardTest {
     }
 
     @Test
+    fun medicationCountsWithAllDailyTasksAndCanBeCorrected() {
+        val today = "2026-12-06"
+        val pet = parsePetCare(mapOf("day" to today, "medication" to true,
+            "medicationBy" to "Ben", "medicationAt" to 123L), today)
+        assertTrue(validPetTask(HouseholdRepository.PET_MEDICATION))
+        assertEquals(PetTaskRecord(true, "Ben", 123L), pet.medication)
+        assertEquals(1, petTaskKeys.count { pet.checked(it) })
+        val complete = petTaskKeys.fold(pet) { state, key -> state.with(key, true, "Ben", 123L) }
+        assertEquals(5, petTaskKeys.count { complete.checked(it) })
+        assertEquals(PetTaskRecord(), complete.with("medication", false).medication)
+        assertEquals(4, petTaskKeys.count { complete.with("medication", false).checked(it) })
+    }
+
+    @Test
+    fun newDayResetsEveryTaskWithoutChangingSavedHistoryAndLegacyRecordsStillLoad() {
+        val fields = mutableMapOf<String, Any>("day" to "2026-12-06")
+        petTaskKeys.forEach { key ->
+            fields[key] = true
+            fields["${key}By"] = "Ben"
+            fields["${key}At"] = 123L
+        }
+        val history = listOf(PetActivityRecord("saved", "medication", true, "ben", "Ben", "2026-12-06", 123L))
+        val board = HouseholdBoard(pet = parsePetCare(fields, "2026-12-07"), petHistory = history)
+        assertEquals(PetCareState(day = "2026-12-07"), board.pet)
+        assertTrue(petTaskKeys.none { board.pet.checked(it) })
+        assertEquals(history, board.petHistory)
+        val legacy = parsePetCare(mapOf("day" to "2026-12-06", "breakfast" to true), "2026-12-06")
+        assertTrue(legacy.breakfast.done)
+        assertFalse(legacy.medication.done)
+        assertEquals(emptyList<PetActivityRecord>(), HouseholdBoard(pet = legacy).petHistory)
+    }
+
+    @Test
+    fun historyParsesIdentityCorrectionsAndRejectsMalformedEntries() {
+        val fields = mapOf("key" to "medication", "checked" to false, "uid" to "ben",
+            "by" to "ben@example.com", "day" to "2026-12-06", "at" to 123L, "previousId" to "done")
+        assertEquals(PetActivityRecord("correction", "medication", false, "ben", "ben@example.com",
+            "2026-12-06", 123L, "done"), parsePetActivity("correction", fields))
+        assertNull(parsePetActivity("", fields))
+        for (key in fields.keys) assertNull(parsePetActivity("invalid", fields - key))
+        for ((key, value) in listOf("key" to "bath", "checked" to "true", "uid" to " ",
+            "by" to " ", "by" to "b".repeat(321), "day" to "yesterday", "at" to 0L,
+            "at" to "123", "previousId" to "invalid")) {
+            assertNull(parsePetActivity("invalid", fields + (key to value)))
+        }
+    }
+
+    @Test
+    fun historyOrdersNewestFirstWithStableTiesAndKeepsOlderDays() {
+        val first = PetActivityRecord("a", "breakfast", true, "ben", "Ben", "2026-12-05", 1L)
+        val later = first.copy(id = "b", day = "2026-12-06", atMillis = 2L)
+        assertEquals(listOf("b", "c", "a"),
+            sortedPetActivities(listOf(first, later.copy(id = "c"), later)).map { it.id })
+        assertEquals(first, lastPetActivity(listOf(first), listOf("breakfast", "dinner")))
+        assertNull(lastPetActivity(listOf(first), listOf("morning_walk", "night_walk")))
+    }
+
+    @Test
+    fun lastWalkAndMealExcludeCorrectedCompletionsEvenWithEqualTimestamps() {
+        val older = PetActivityRecord("older", "breakfast", true, "ben", "Ben", "2026-12-05", 1L)
+        val meal = older.copy(id = "meal", day = "2026-12-06", atMillis = 2L)
+        val correction = meal.copy(id = "correction", checked = false, uid = "bob", by = "Bob", previousId = meal.id)
+        val walk = meal.copy(id = "walk", key = "morning_walk", atMillis = 3L)
+        val history = listOf(meal, correction, older, walk)
+        assertEquals(older, lastPetActivity(history, listOf("breakfast", "dinner")))
+        assertEquals(walk, lastPetActivity(history, listOf("morning_walk", "night_walk")))
+        assertNull(lastPetActivity(listOf(meal, correction), listOf("breakfast")))
+        val redone = meal.copy(id = "redone", atMillis = 4L, previousId = correction.id)
+        assertEquals(redone, lastPetActivity(history + redone, listOf("breakfast", "dinner")))
+    }
+
+    @Test
     fun appointmentsSortByDateThenTime() {
         val items = sortedAppointments(listOf(
             AppointmentItem("c", "Later", "Jan. 2", "9:00 AM", dateKey = "2027-01-02", timeKey = "09:00"),

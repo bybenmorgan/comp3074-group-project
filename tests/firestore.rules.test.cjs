@@ -3,7 +3,7 @@ const { resolve } = require('node:path');
 const { initializeTestEnvironment, assertFails, assertSucceeds } = require('@firebase/rules-unit-testing');
 const { doc, setDoc, getDoc, updateDoc, deleteDoc, deleteField, arrayUnion, arrayRemove,
   collection, getDocs, query, where, writeBatch, runTransaction, serverTimestamp,
-  Timestamp, orderBy } = require('firebase/firestore');
+  Timestamp, orderBy, limit } = require('firebase/firestore');
 const assert = require('node:assert/strict');
 
 // refuse to run unless emulators:exec provides a local Firestore endpoint
@@ -467,31 +467,141 @@ async function main() {
     await allowed(deleteDoc(grocery(bob, 'bread')));
 
     const dailyPet = db => doc(db, `households/${profileCode}/petCare/daily`);
-    await allowed(runTransaction(eve, async tx => {
-      await tx.get(profileHome(eve));
-      await tx.get(dailyPet(eve));
-      tx.set(dailyPet(eve), { day: '2026-12-06', morningWalk: true, nightWalk: false,
-        breakfast: false, dinner: false, morningWalkBy: 'eve@example.com', morningWalkAt: serverTimestamp() });
-    }));
+    const petHistory = db => collection(db, `households/${profileCode}/petHistory`);
+    const petEvent = (db, id) => doc(petHistory(db), id);
+    const petKeys = ['morning_walk', 'night_walk', 'breakfast', 'dinner', 'medication'];
+    async function savePet(db, uid, id, day, key, checked) {
+      return runTransaction(db, async tx => {
+        const home = await tx.get(profileHome(db));
+        assert.ok(home.data().memberUids.includes(uid));
+        if ((await tx.get(petEvent(db, id))).exists()) return;
+        const before = await tx.get(dailyPet(db));
+        const data = before.data() || {};
+        const sameDay = data.day === day;
+        if ((sameDay && data[key] === true) === checked) return;
+        const person = (await tx.get(profileMember(db, uid))).data();
+        const by = person.displayName || person.label;
+        const next = sameDay ? { ...data } : { day, ...Object.fromEntries(petKeys.map(key => [key, false])) };
+        next[key] = checked;
+        next[`${key}ActivityId`] = id;
+        next.lastActivityId = id;
+        if (checked) {
+          next[`${key}By`] = by;
+          next[`${key}At`] = serverTimestamp();
+        } else {
+          delete next[`${key}By`];
+          delete next[`${key}At`];
+        }
+        tx.set(dailyPet(db), next);
+        tx.set(petEvent(db, id), { key, checked, uid, by, day, at: serverTimestamp(),
+          previousId: sameDay ? data[`${key}ActivityId`] || '' : '' });
+      });
+    }
+    await env.withSecurityRulesDisabled(async context => {
+      await setDoc(dailyPet(context.firestore()), { day: '2026-12-06', breakfast: true });
+    });
+    await allowed(getDoc(dailyPet(bob)));
+    assert.equal((await getDocs(petHistory(bob))).size, 0);
+    await allowed(savePet(eve, 'eve', 'walk', '2026-12-06', 'morning_walk', true));
     const walk = (await getDoc(dailyPet(bob))).data();
-    assert.equal(walk.morningWalkBy, 'eve@example.com');
-    assert.ok(walk.morningWalkAt instanceof Timestamp);
+    const savedWalk = (await getDoc(petEvent(bob, 'walk'))).data();
+    assert.equal(walk.morning_walkBy, 'Eve');
+    assert.equal(walk.breakfast, true);
+    assert.ok(walk.morning_walkAt instanceof Timestamp);
+    assert.equal(savedWalk.uid, 'eve');
+    assert.equal(savedWalk.by, 'Eve');
+    assert.ok(walk.morning_walkAt.isEqual(savedWalk.at));
     checks++;
-    await allowed(updateDoc(dailyPet(bob), { breakfast: true, breakfastBy: 'bob@example.com', breakfastAt: serverTimestamp() }));
-    assert.equal((await getDoc(dailyPet(eve))).data().morningWalkBy, 'eve@example.com');
+    await allowed(savePet(bob, 'bob', 'medication', '2026-12-06', 'medication', true));
+    await allowed(Promise.all([
+      savePet(bob, 'bob', 'medication', '2026-12-06', 'medication', true),
+      savePet(bob, 'bob', 'medication', '2026-12-06', 'medication', true)
+    ]));
+    assert.equal((await getDocs(petHistory(eve))).size, 2);
+    assert.equal((await getDoc(petEvent(eve, 'medication'))).data().by, 'Robert');
+    await allowed(savePet(bob, 'bob', 'correction', '2026-12-06', 'morning_walk', false));
+    const correction = (await getDoc(petEvent(eve, 'correction'))).data();
+    assert.equal(correction.checked, false);
+    assert.equal(correction.previousId, 'walk');
+    assert.equal((await getDoc(dailyPet(eve))).data().morning_walkAt, undefined);
+    await allowed(savePet(eve, 'eve', 'walk', '2026-12-06', 'morning_walk', true));
+    assert.equal((await getDoc(dailyPet(eve))).data().morning_walk, false);
+    assert.ok((await getDoc(petEvent(bob, 'walk'))).data().at.isEqual(savedWalk.at));
+    assert.equal((await getDocs(petHistory(eve))).size, 3);
+    await allowed(savePet(eve, 'eve', 'unchanged', '2026-12-06', 'medication', true));
+    assert.equal((await getDocs(petHistory(eve))).size, 3);
     checks++;
+
+    await denied(updateDoc(dailyPet(bob), { dinner: true }));
+    await denied(setDoc(petEvent(bob, 'standalone'), { ...savedWalk, uid: 'bob', by: 'Robert', at: serverTimestamp() }));
+    for (const invalid of [{ uid: 'eve' }, { by: 'Forged' }, { at: Timestamp.fromMillis(1) },
+      { key: 'bath' }, { checked: 'yes' }, { previousId: 'wrong' }, { extra: true }]) {
+      const batch = writeBatch(bob);
+      batch.update(dailyPet(bob), { dinner: true, dinnerActivityId: 'invalid', lastActivityId: 'invalid' });
+      batch.set(petEvent(bob, 'invalid'), { key: 'dinner', checked: true, uid: 'bob', by: 'Robert',
+        day: '2026-12-06', at: serverTimestamp(), previousId: '', ...invalid });
+      await denied(batch.commit());
+      assert.equal((await getDoc(dailyPet(eve))).data().dinner, undefined);
+      assert.equal((await getDoc(petEvent(eve, 'invalid'))).exists(), false);
+      checks++;
+    }
+    await allowed(savePet(bob, 'bob', 'invalid', '2026-12-06', 'dinner', true));
+    await allowed(savePet(bob, 'bob', 'invalid', '2026-12-06', 'dinner', true));
+    assert.equal((await getDocs(petHistory(eve))).size, 4);
+    assert.equal((await getDoc(dailyPet(eve))).data().dinnerActivityId, 'invalid');
+    checks++;
+    await denied(updateDoc(petEvent(eve, 'walk'), { by: 'Changed' }));
+    await denied(deleteDoc(petEvent(bob, 'walk')));
     await denied(getDoc(dailyPet(alice)));
     await denied(setDoc(dailyPet(guest), { day: '2026-12-06', dinner: true }));
-    await allowed(updateDoc(dailyPet(eve), { morningWalk: false,
-      morningWalkBy: deleteField(), morningWalkAt: deleteField() }));
-    assert.equal((await getDoc(dailyPet(bob))).data().morningWalkAt, undefined);
-    checks++;
-    await allowed(setDoc(dailyPet(bob), { day: '2026-12-07', morningWalk: false, nightWalk: false,
-      breakfast: false, dinner: true, dinnerBy: 'bob@example.com', dinnerAt: serverTimestamp() }));
+    await denied(getDocs(petHistory(alice)));
+    await denied(getDoc(petEvent(guest, 'walk')));
+    await denied(savePet(alice, 'alice', 'intrusion', '2026-12-06', 'dinner', true));
+    await denied(setDoc(petEvent(guest, 'intrusion'), savedWalk));
+
+    await allowed(savePet(bob, 'bob', 'next-day', '2026-12-07', 'dinner', true));
     const nextDay = (await getDoc(dailyPet(eve))).data();
     assert.equal(nextDay.breakfast, false);
     assert.equal(nextDay.breakfastBy, undefined);
     assert.equal(nextDay.dinner, true);
+    assert.equal(nextDay.medication, false);
+    assert.equal(nextDay.medicationAt, undefined);
+    assert.ok((await getDoc(petEvent(bob, 'walk'))).data().at.isEqual(savedWalk.at));
+    await allowed(savePet(eve, 'eve', 'walk', '2026-12-06', 'morning_walk', true));
+    assert.equal((await getDoc(dailyPet(eve))).data().day, '2026-12-07');
+    assert.equal((await getDocs(petHistory(eve))).size, 5);
+    checks++;
+    for (let index = 0; index < 32; index++) {
+      await allowed(savePet(bob, 'bob', `recent-${index}`, '2026-12-07', 'medication', index % 2 === 0));
+    }
+    const recent = await getDocs(query(petHistory(eve), orderBy('at', 'desc'), limit(30)));
+    assert.equal(recent.size, 30);
+    assert.equal(recent.docs[0].id, 'recent-31');
+    assert.ok(recent.docs.every((record, index) => index === 0 ||
+      record.data().at.toMillis() <= recent.docs[index - 1].data().at.toMillis()));
+    assert.equal((await getDocs(petHistory(bob))).size, 37);
+    checks++;
+
+    await env.withSecurityRulesDisabled(async context => {
+      await setDoc(dailyPet(context.firestore()), {
+        morning_walk: true, night_walk: true, breakfast: true, dinner: true
+      });
+    });
+    assert.equal((await getDoc(dailyPet(bob))).data().day, undefined);
+    await allowed(savePet(eve, 'eve', 'legacy-no-day', '2026-12-08', 'morning_walk', true));
+    const migratedDaily = (await getDoc(dailyPet(bob))).data();
+    const migratedHistory = (await getDoc(petEvent(bob, 'legacy-no-day'))).data();
+    assert.ok(migratedDaily.morning_walkAt instanceof Timestamp);
+    assert.deepEqual(migratedDaily, {
+      day: '2026-12-08', morning_walk: true, night_walk: false,
+      breakfast: false, dinner: false, medication: false,
+      morning_walkActivityId: 'legacy-no-day', lastActivityId: 'legacy-no-day',
+      morning_walkBy: 'Eve', morning_walkAt: migratedHistory.at
+    });
+    assert.deepEqual(migratedHistory, {
+      key: 'morning_walk', checked: true, uid: 'eve', by: 'Eve', day: '2026-12-08',
+      at: migratedDaily.morning_walkAt, previousId: ''
+    });
     checks++;
 
     const visit = db => doc(db, `households/${profileCode}/appointments/vet`);

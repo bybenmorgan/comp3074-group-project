@@ -10,6 +10,12 @@ import java.util.Locale
 import java.util.TimeZone
 
 internal const val MAX_HOUSEHOLD_LIST = 100
+internal const val RECENT_PET_ACTIVITIES = 30L
+internal val petTaskKeys = listOf(
+    HouseholdRepository.PET_MORNING_WALK, HouseholdRepository.PET_NIGHT_WALK,
+    HouseholdRepository.PET_BREAKFAST, HouseholdRepository.PET_DINNER,
+    HouseholdRepository.PET_MEDICATION
+)
 
 data class ChoreItem(
     val id: String,
@@ -89,13 +95,15 @@ data class PetCareState(
     val morningWalk: PetTaskRecord = PetTaskRecord(),
     val nightWalk: PetTaskRecord = PetTaskRecord(),
     val breakfast: PetTaskRecord = PetTaskRecord(),
-    val dinner: PetTaskRecord = PetTaskRecord()
+    val dinner: PetTaskRecord = PetTaskRecord(),
+    val medication: PetTaskRecord = PetTaskRecord()
 ) {
     fun task(key: String): PetTaskRecord = when (key) {
         HouseholdRepository.PET_MORNING_WALK -> morningWalk
         HouseholdRepository.PET_NIGHT_WALK -> nightWalk
         HouseholdRepository.PET_BREAKFAST -> breakfast
         HouseholdRepository.PET_DINNER -> dinner
+        HouseholdRepository.PET_MEDICATION -> medication
         else -> PetTaskRecord()
     }
 
@@ -108,16 +116,50 @@ data class PetCareState(
             HouseholdRepository.PET_NIGHT_WALK -> copy(nightWalk = record)
             HouseholdRepository.PET_BREAKFAST -> copy(breakfast = record)
             HouseholdRepository.PET_DINNER -> copy(dinner = record)
+            HouseholdRepository.PET_MEDICATION -> copy(medication = record)
             else -> this
         }
     }
+}
+
+data class PetActivityRecord(
+    val id: String,
+    val key: String,
+    val checked: Boolean,
+    val uid: String,
+    val by: String,
+    val day: String,
+    val atMillis: Long,
+    val previousId: String = ""
+)
+
+internal fun parsePetActivity(id: String, data: Map<String, Any?>): PetActivityRecord? {
+    val key = data["key"] as? String ?: return null
+    val checked = data["checked"] as? Boolean ?: return null
+    val uid = data["uid"] as? String ?: return null
+    val by = data["by"] as? String ?: return null
+    val day = data["day"] as? String ?: return null
+    val at = data["at"] as? Long ?: return null
+    val previousId = data["previousId"] as? String ?: return null
+    if (id.isBlank() || !validPetTask(key) || uid.isBlank() || !validListText(by, 320)
+        || !validDateKey(day) || at <= 0 || previousId == id) return null
+    return PetActivityRecord(id, key, checked, uid, by, day, at, previousId)
+}
+
+internal fun sortedPetActivities(items: List<PetActivityRecord>): List<PetActivityRecord> =
+    items.sortedWith(compareByDescending<PetActivityRecord> { it.atMillis }.thenBy { it.id })
+
+internal fun lastPetActivity(items: List<PetActivityRecord>, keys: List<String>): PetActivityRecord? {
+    val corrected = items.filter { !it.checked }.map { it.previousId }.toSet()
+    return sortedPetActivities(items).firstOrNull { it.checked && it.key in keys && it.id !in corrected }
 }
 
 data class HouseholdBoard(
     val chores: List<ChoreItem> = emptyList(),
     val groceries: List<GroceryItem> = emptyList(),
     val appointments: List<AppointmentItem> = emptyList(),
-    val pet: PetCareState = PetCareState()
+    val pet: PetCareState = PetCareState(),
+    val petHistory: List<PetActivityRecord> = emptyList()
 )
 
 internal fun validListText(value: String, max: Int): Boolean =
@@ -168,7 +210,7 @@ internal fun parsePetCare(data: Map<String, Any?>?, today: String): PetCareState
     if (data == null || data["day"] != today) return PetCareState(day = today)
     fun record(key: String): PetTaskRecord {
         if (data[key] as? Boolean != true) return PetTaskRecord()
-        val by = (data["${key}By"] as? String)?.trim()?.take(120).orEmpty()
+        val by = (data["${key}By"] as? String)?.trim()?.take(320).orEmpty()
         val at = data["${key}At"] as? Long ?: 0L
         return PetTaskRecord(true, by, at)
     }
@@ -177,7 +219,8 @@ internal fun parsePetCare(data: Map<String, Any?>?, today: String): PetCareState
         morningWalk = record(HouseholdRepository.PET_MORNING_WALK),
         nightWalk = record(HouseholdRepository.PET_NIGHT_WALK),
         breakfast = record(HouseholdRepository.PET_BREAKFAST),
-        dinner = record(HouseholdRepository.PET_DINNER)
+        dinner = record(HouseholdRepository.PET_DINNER),
+        medication = record(HouseholdRepository.PET_MEDICATION)
     )
 }
 
@@ -254,9 +297,4 @@ private fun datedKey(pattern: String, text: String, year: Int? = null): String? 
     )
 }
 
-internal fun validPetTask(key: String): Boolean = key in setOf(
-    HouseholdRepository.PET_MORNING_WALK,
-    HouseholdRepository.PET_NIGHT_WALK,
-    HouseholdRepository.PET_BREAKFAST,
-    HouseholdRepository.PET_DINNER
-)
+internal fun validPetTask(key: String): Boolean = key in petTaskKeys

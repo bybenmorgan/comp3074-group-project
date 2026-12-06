@@ -212,6 +212,16 @@
     <string name="pet_breakfast_detail">Morning meal</string>
     <string name="pet_dinner">Dinner</string>
     <string name="pet_dinner_detail">Evening meal</string>
+    <string name="pet_medication">Medication</string>
+    <string name="pet_medication_detail">Mark when given; uncheck to correct a log</string>
+    <string name="pet_recent_activity">Recent activity</string>
+    <string name="pet_history_note">Latest 30 entries. Unchecking records a correction.</string>
+    <string name="pet_no_activity">No recent activity saved</string>
+    <string name="pet_activity_done">%1$s completed · %2$s · %3$s</string>
+    <string name="pet_activity_corrected">%1$s marked incomplete (correction) · %2$s · %3$s</string>
+    <string name="pet_last_walked">Last walked in recent activity: %1$s</string>
+    <string name="pet_last_fed">Last fed in recent activity: %1$s</string>
+    <string name="pet_no_recent_completion">No uncorrected completion saved</string>
     <string name="pet_task_unchecked">%1$s, not done</string>
     <string name="pet_task_checked">%1$s, done</string>
     <string name="pet_task_by">%1$s · %2$s</string>

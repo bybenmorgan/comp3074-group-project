@@ -13,6 +13,7 @@ class HouseholdRepository(@Suppress("UNUSED_PARAMETER") context: Context) {
         const val PET_NIGHT_WALK = "night_walk"
         const val PET_BREAKFAST = "breakfast"
         const val PET_DINNER = "dinner"
+        const val PET_MEDICATION = "medication"
 
         fun todayKey(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
 
