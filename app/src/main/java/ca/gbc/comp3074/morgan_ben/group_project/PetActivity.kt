@@ -1,5 +1,7 @@
 package ca.gbc.comp3074.morgan_ben.group_project
 
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
 import android.content.Intent
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -8,6 +10,10 @@ import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -82,14 +88,29 @@ class PetActivity : AppCompatActivity() {
         else board.refresh(chores = false, groceries = false, pet = true)
     }
 
-    private fun bindTask(rowId: Int, key: String, title: String, subtitle: String) {
+    private fun bindTask(rowId: Int, key: String, title: String, detail: String) {
         val row = findViewById<View>(rowId)
+        val record = board.pet.task(key)
         row.findViewById<TextView>(R.id.pet_task_title).text = title
-        row.findViewById<TextView>(R.id.pet_task_subtitle).text = subtitle
+        row.findViewById<TextView>(R.id.pet_task_subtitle).text =
+            if (record.done) doneBy(detail, record) else detail
         val check = row.findViewById<ImageView>(R.id.pet_task_check)
         val done = row.findViewById<TextView>(R.id.pet_task_done)
-        updateCheck(check, done, title, board.pet.checked(key))
-        row.setOnClickListener { board.setPetTask(key, !board.pet.checked(key)) }
+        updateCheck(check, done, title, record.done)
+        row.setOnClickListener { board.setPetTask(key, !record.done) }
+    }
+
+    private fun doneBy(detail: String, record: PetTaskRecord): String {
+        val whenText = if (record.atMillis > 0) {
+            SimpleDateFormat("h:mm a", Locale.US).format(Date(record.atMillis))
+        } else ""
+        val name = petActorName(record.by)
+        return when {
+            name.isNotBlank() && whenText.isNotBlank() -> getString(R.string.pet_task_by, detail, name, whenText)
+            name.isNotBlank() -> getString(R.string.pet_task_by_name, detail, name)
+            whenText.isNotBlank() -> getString(R.string.pet_task_by_name, detail, whenText)
+            else -> detail
+        }
     }
 
     private fun updateCheck(check: ImageView, done: TextView, title: String, checked: Boolean) {
@@ -107,6 +128,32 @@ class PetActivity : AppCompatActivity() {
         val titleInput = dialogView.findViewById<EditText>(R.id.appointment_title_input)
         val dateInput = dialogView.findViewById<EditText>(R.id.appointment_date_input)
         val timeInput = dialogView.findViewById<EditText>(R.id.appointment_time_input)
+        var dateKey = HouseholdRepository.todayKey()
+        var timeKey = "14:00"
+        fun showWhen() {
+            dateInput.setText(formatDateKey(dateKey))
+            timeInput.setText(formatTimeKey(timeKey))
+        }
+        showWhen()
+        listOf(dateInput, timeInput).forEach { field ->
+            field.keyListener = null
+            field.isFocusable = false
+            field.isClickable = true
+        }
+        dateInput.setOnClickListener {
+            val current = calendarFromDateKey(dateKey)
+            DatePickerDialog(this, { _, year, month, day ->
+                dateKey = "%04d-%02d-%02d".format(year, month + 1, day)
+                showWhen()
+            }, current.get(Calendar.YEAR), current.get(Calendar.MONTH), current.get(Calendar.DAY_OF_MONTH)).show()
+        }
+        timeInput.setOnClickListener {
+            val parts = timeKey.split(":")
+            TimePickerDialog(this, { _, hour, minute ->
+                timeKey = "%02d:%02d".format(hour, minute)
+                showWhen()
+            }, parts[0].toInt(), parts[1].toInt(), false).show()
+        }
         MaterialAlertDialogBuilder(this, R.style.ThemeOverlay_Household_Dialog)
             .setTitle(R.string.pet_add_appointment)
             .setView(dialogView)
@@ -114,13 +161,7 @@ class PetActivity : AppCompatActivity() {
                 val title = titleInput.text.toString().trim().ifEmpty {
                     getString(R.string.pet_appointment_default_title)
                 }
-                val date = dateInput.text.toString().trim().ifEmpty {
-                    HouseholdRepository.todayShort()
-                }
-                val time = timeInput.text.toString().trim().ifEmpty {
-                    getString(R.string.pet_appointment_default_time)
-                }
-                board.addAppointment(title, date, time)
+                board.addAppointment(title, dateInput.text.toString(), timeInput.text.toString(), dateKey, timeKey)
             }
             .setNegativeButton(R.string.pet_cancel, null)
             .show()
@@ -166,6 +207,18 @@ class PetActivity : AppCompatActivity() {
             if (board.error != null && !board.loading && !board.saving) View.VISIBLE else View.GONE
         findViewById<MaterialButton>(R.id.pet_discard).visibility =
             if (board.failedSave) View.VISIBLE else View.GONE
+        val doneCount = listOf(
+            HouseholdRepository.PET_MORNING_WALK,
+            HouseholdRepository.PET_NIGHT_WALK,
+            HouseholdRepository.PET_BREAKFAST,
+            HouseholdRepository.PET_DINNER
+        ).count { board.ready && board.pet.checked(it) }
+        findViewById<TextView>(R.id.pet_today_status).text = when {
+            !board.ready -> getString(R.string.list_loading)
+            doneCount == 0 -> getString(R.string.pet_today_none)
+            doneCount == 4 -> getString(R.string.pet_today_all)
+            else -> getString(R.string.pet_today_some, doneCount, 4)
+        }
         val inflater = LayoutInflater.from(this)
         appointments.forEach { item ->
             val row = inflater.inflate(R.layout.item_pet_appointment, list, false)
@@ -173,6 +226,21 @@ class PetActivity : AppCompatActivity() {
             row.findViewById<TextView>(R.id.appointment_time).text = item.time
             row.findViewById<TextView>(R.id.appointment_date).text = item.date
             list.addView(row)
+        }
+    }
+
+    private fun calendarFromDateKey(dateKey: String): Calendar {
+        val parts = dateKey.split("-")
+        return Calendar.getInstance().apply {
+            set(
+                parts.getOrNull(0)?.toIntOrNull() ?: get(Calendar.YEAR),
+                (parts.getOrNull(1)?.toIntOrNull() ?: (get(Calendar.MONTH) + 1)) - 1,
+                parts.getOrNull(2)?.toIntOrNull() ?: get(Calendar.DAY_OF_MONTH),
+                0,
+                0,
+                0
+            )
+            set(Calendar.MILLISECOND, 0)
         }
     }
 }

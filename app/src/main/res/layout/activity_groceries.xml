@@ -278,6 +278,21 @@
                                 android:text="@string/groceries_empty"
                                 android:textAppearance="@style/TextAppearance.Household.Caption"
                                 android:visibility="gone" />
+
+                            <TextView
+                                android:id="@+id/grocery_clear_done"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="8dp"
+                                android:background="?attr/selectableItemBackground"
+                                android:clickable="true"
+                                android:focusable="true"
+                                android:gravity="center"
+                                android:minHeight="48dp"
+                                android:padding="12dp"
+                                android:text="@string/groceries_clear_done"
+                                android:textAppearance="@style/TextAppearance.Household.Heading"
+                                android:textSize="18sp" />
                         </LinearLayout>
                     </com.google.android.material.card.MaterialCardView>
 

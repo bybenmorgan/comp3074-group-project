@@ -114,12 +114,13 @@
                                 android:textSize="20sp" />
 
                             <TextView
+                                android:id="@+id/pet_today_status"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="4dp"
-                                android:text="@string/pet_mood"
+                                android:text="@string/pet_today_none"
                                 android:textAppearance="@style/TextAppearance.Household.Heading"
-                                android:textSize="28sp" />
+                                android:textSize="22sp" />
                         </LinearLayout>
 
                         <ImageView

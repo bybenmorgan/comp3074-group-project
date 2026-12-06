@@ -2,21 +2,25 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@drawable/bg_status_row"
-    android:clickable="true"
-    android:focusable="true"
-    android:foreground="?attr/selectableItemBackground"
-    android:gravity="center_vertical"
     android:layout_marginTop="8dp"
-    android:minHeight="56dp"
+    android:background="@drawable/bg_status_row"
+    android:gravity="center_vertical"
+    android:minHeight="64dp"
     android:orientation="horizontal"
-    android:padding="12dp">
+    android:paddingStart="14dp"
+    android:paddingTop="10dp"
+    android:paddingEnd="8dp"
+    android:paddingBottom="10dp">
 
     <ImageView
         android:id="@+id/grocery_check"
-        android:layout_width="24dp"
-        android:layout_height="24dp"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:clickable="true"
         android:contentDescription="@string/feature_groceries"
+        android:focusable="true"
+        android:padding="8dp"
         android:src="@drawable/ic_checkbox" />
 
     <TextView
@@ -26,15 +30,37 @@
         android:layout_marginStart="12dp"
         android:layout_marginEnd="8dp"
         android:layout_weight="1"
-        android:textAppearance="@style/TextAppearance.Household.Body" />
+        android:ellipsize="end"
+        android:maxLines="2"
+        android:textAppearance="@style/TextAppearance.Household.Body"
+        android:textColor="@color/dashboard_text" />
 
     <TextView
-        android:id="@+id/grocery_done"
+        android:id="@+id/grocery_edit"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:drawableEnd="@drawable/ic_check"
-        android:drawablePadding="4dp"
-        android:text="@string/pet_done"
-        android:textAppearance="@style/TextAppearance.Household.Caption"
-        android:visibility="gone" />
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:minHeight="48dp"
+        android:paddingHorizontal="8dp"
+        android:text="@string/groceries_edit"
+        android:textAppearance="@style/TextAppearance.Household.Body"
+        android:textColor="@color/dashboard_text" />
+
+    <TextView
+        android:id="@+id/grocery_delete"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="4dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:minHeight="48dp"
+        android:paddingHorizontal="8dp"
+        android:text="@string/groceries_delete"
+        android:textAppearance="@style/TextAppearance.Household.Body"
+        android:textColor="@color/dashboard_text" />
 </LinearLayout>

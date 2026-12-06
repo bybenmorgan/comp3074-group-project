@@ -157,7 +157,10 @@ class MainActivity : AppCompatActivity() {
 
         val household = store.currentHousehold()
         val openChores = if (board.ready) board.chores.filter { !it.done }.map { it.title } else emptyList()
-        val nextAppointment = if (household.hasPet && board.ready) board.appointments.firstOrNull() else null
+        val nextAppointment = if (household.hasPet && board.ready) {
+            val today = HouseholdRepository.todayKey()
+            board.appointments.firstOrNull { appointmentDateKey(it) >= today }
+        } else null
         findViewById<TextView>(R.id.event_one).text = when {
             !board.ready && board.error != null -> getString(board.error!!)
             !board.ready -> getString(R.string.list_loading)

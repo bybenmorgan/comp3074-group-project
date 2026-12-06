@@ -38,7 +38,9 @@ class HouseholdBoardViewModel : ViewModel() {
         data class ChoreDone(val id: String, val done: Boolean) : Pending()
         data class AddGrocery(val item: GroceryItem) : Pending()
         data class GroceryChecked(val id: String, val checked: Boolean) : Pending()
-        data class PetTask(val key: String, val checked: Boolean) : Pending()
+        data class RenameGrocery(val id: String, val name: String) : Pending()
+        data class DeleteGroceries(val ids: List<String>) : Pending()
+        data class PetTask(val key: String, val checked: Boolean, val by: String) : Pending()
         data class AddAppointment(val item: AppointmentItem) : Pending()
     }
 
@@ -120,21 +122,51 @@ class HouseholdBoardViewModel : ViewModel() {
         commit()
     }
 
-    fun setPetTask(key: String, checked: Boolean) {
-        if (!canEdit || !validPetTask(key)) return
-        pending = Pending.PetTask(key, checked)
+    fun renameGrocery(id: String, name: String) {
+        if (!canEdit || groceries.none { it.id == id }) return
+        if (!validListText(name, 120)) {
+            failSave()
+            return
+        }
+        pending = Pending.RenameGrocery(id, name.trim())
         commit()
     }
 
-    fun addAppointment(title: String, date: String, time: String) {
+    fun deleteGrocery(id: String) {
+        if (!canEdit || groceries.none { it.id == id }) return
+        pending = Pending.DeleteGroceries(listOf(id))
+        commit()
+    }
+
+    fun clearCheckedGroceries() {
+        if (!canEdit) return
+        val ids = groceries.filter { it.checked }.map { it.id }
+        if (ids.isEmpty()) return
+        pending = Pending.DeleteGroceries(ids)
+        commit()
+    }
+
+    fun setPetTask(key: String, checked: Boolean) {
+        if (!canEdit || !validPetTask(key)) return
+        val label = HouseholdSession.current()?.active?.members
+            ?.firstOrNull { it.uid == uid }?.label?.trim().orEmpty()
+            .ifEmpty { FirebaseAuth.getInstance().currentUser?.email.orEmpty() }
+            .take(120)
+        pending = Pending.PetTask(key, checked, label)
+        commit()
+    }
+
+    fun addAppointment(title: String, date: String, time: String, dateKey: String, timeKey: String) {
         if (!canEdit || appointments.size >= MAX_HOUSEHOLD_LIST) return
         if (!validListText(title, 120) || date.length > 40 || time.length > 40 ||
-            date.isBlank() || time.isBlank()
+            !validDateKey(dateKey) || !validTimeKey(timeKey)
         ) {
             failSave()
             return
         }
-        pending = Pending.AddAppointment(AppointmentItem(newId(), title.trim(), date, time))
+        pending = Pending.AddAppointment(
+            AppointmentItem(newId(), title.trim(), date, time, dateKey = dateKey, timeKey = timeKey)
+        )
         commit()
     }
 
@@ -197,7 +229,9 @@ class HouseholdBoardViewModel : ViewModel() {
         is Pending.ChoreDone -> remote.setChoreDone(id, done)
         is Pending.AddGrocery -> remote.addGrocery(item)
         is Pending.GroceryChecked -> remote.setGroceryChecked(id, checked)
-        is Pending.PetTask -> remote.setPetTask(key, checked)
+        is Pending.RenameGrocery -> remote.renameGrocery(id, name)
+        is Pending.DeleteGroceries -> remote.deleteGroceries(ids)
+        is Pending.PetTask -> remote.setPetTask(key, checked, by)
         is Pending.AddAppointment -> remote.addAppointment(item)
     }
 
