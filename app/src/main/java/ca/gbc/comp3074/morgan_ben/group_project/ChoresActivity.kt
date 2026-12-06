@@ -1,6 +1,7 @@
 package ca.gbc.comp3074.morgan_ben.group_project
 
 import android.content.Intent
+import android.graphics.Paint
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -25,7 +26,7 @@ class ChoresActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (!requireHousehold()) return
-        val systemBarColor = getColor(R.color.dashboard_cream)
+        val systemBarColor = getColor(R.color.screen_background)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.light(systemBarColor, systemBarColor),
             navigationBarStyle = SystemBarStyle.light(systemBarColor, systemBarColor)
@@ -121,13 +122,20 @@ class ChoresActivity : AppCompatActivity() {
         progress.max = items.size.coerceAtLeast(1)
         progress.progress = done
         progressCount.text = getString(R.string.chores_progress_count, done, items.size)
+        findViewById<TextView>(R.id.chores_remaining).text =
+            getString(R.string.chores_left, (items.size - done).coerceAtLeast(0))
     }
 
     private fun bindItem(row: View, item: ChoreItem) {
         val check = row.findViewById<ImageView>(R.id.chore_check)
-        row.findViewById<TextView>(R.id.chore_title).text = item.title
+        val title = row.findViewById<TextView>(R.id.chore_title)
+        title.text = item.title
+        title.paintFlags = if (item.done) title.paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
+        else title.paintFlags and Paint.STRIKE_THRU_TEXT_FLAG.inv()
         row.findViewById<TextView>(R.id.chore_assignee).text = item.assignee
-        row.findViewById<TextView>(R.id.chore_due).text = item.due
+        val person = item.assignee.substringAfter("Assigned to ", item.assignee).trim()
+        row.findViewById<TextView>(R.id.chore_due).text =
+            person.firstOrNull()?.uppercaseChar()?.toString().orEmpty()
         check.setImageResource(if (item.done) R.drawable.ic_checkbox_checked else R.drawable.ic_checkbox)
         row.setOnClickListener { board.setChoreDone(item.id, !item.done) }
     }

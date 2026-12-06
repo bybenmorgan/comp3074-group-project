@@ -1,10 +1,5 @@
 package ca.gbc.comp3074.morgan_ben.group_project
 
-import java.text.ParsePosition
-import java.text.SimpleDateFormat
-import java.util.Calendar
-import java.util.Locale
-
 internal const val MAX_HOUSEHOLD_LIST = 100
 
 data class ChoreItem(
@@ -117,7 +112,7 @@ internal fun parsePetCare(data: Map<String, Any?>?, today: String): PetCareState
     fun record(key: String): PetTaskRecord {
         if (data[key] as? Boolean != true) return PetTaskRecord()
         val by = (data["${key}By"] as? String)?.trim()?.take(120).orEmpty()
-        val at = (data["${key}At"] as? Number)?.toLong() ?: 0L
+        val at = data["${key}At"] as? Long ?: 0L
         return PetTaskRecord(true, by, at)
     }
     return PetCareState(
@@ -148,7 +143,7 @@ internal fun inferDateKey(text: String, year: Int): String {
     listOf("MMM. d, yyyy", "MMM d, yyyy", "MMMM d, yyyy", "M/d/yyyy").forEach { pattern ->
         datedKey(pattern, trimmed)?.let { return it }
     }
-    listOf("MMM. d", "MMM d", "MMMM d", "M/d").forEach { pattern ->
+    listOf("MMM. d", "MMM d", "MMMM d").forEach { pattern ->
         datedKey(pattern, trimmed, year)?.let { return it }
     }
     return ""
@@ -158,10 +153,15 @@ internal fun inferTimeKey(text: String): String {
     val trimmed = text.trim()
     if (validTimeKey(trimmed)) return trimmed
     listOf("h:mm a", "h:mma", "H:mm").forEach { pattern ->
-        val parsed = parseStrict(pattern, trimmed) ?: return@forEach
-        val calendar = Calendar.getInstance()
+        val parsed = runCatching {
+            java.text.SimpleDateFormat(pattern, java.util.Locale.US).apply { isLenient = false }.parse(trimmed)
+        }.getOrNull() ?: return@forEach
+        val calendar = java.util.Calendar.getInstance()
         calendar.time = parsed
-        return "%02d:%02d".format(calendar.get(Calendar.HOUR_OF_DAY), calendar.get(Calendar.MINUTE))
+        return "%02d:%02d".format(
+            calendar.get(java.util.Calendar.HOUR_OF_DAY),
+            calendar.get(java.util.Calendar.MINUTE)
+        )
     }
     return ""
 }
@@ -169,54 +169,31 @@ internal fun inferTimeKey(text: String): String {
 internal fun formatTimeKey(timeKey: String): String {
     if (!validTimeKey(timeKey)) return timeKey
     val parts = timeKey.split(":")
-    val calendar = Calendar.getInstance()
-    calendar.set(Calendar.HOUR_OF_DAY, parts[0].toInt())
-    calendar.set(Calendar.MINUTE, parts[1].toInt())
-    calendar.set(Calendar.SECOND, 0)
-    return SimpleDateFormat("h:mm a", Locale.US).format(calendar.time)
-}
-
-internal fun formatDateKey(dateKey: String): String {
-    if (!validDateKey(dateKey)) return dateKey
-    val parts = dateKey.split("-")
-    val calendar = Calendar.getInstance()
-    calendar.set(parts[0].toInt(), parts[1].toInt() - 1, parts[2].toInt(), 0, 0, 0)
-    calendar.set(Calendar.MILLISECOND, 0)
-    return SimpleDateFormat("MMM. d, yyyy", Locale.US).format(calendar.time)
+    val calendar = java.util.Calendar.getInstance()
+    calendar.set(java.util.Calendar.HOUR_OF_DAY, parts[0].toInt())
+    calendar.set(java.util.Calendar.MINUTE, parts[1].toInt())
+    calendar.set(java.util.Calendar.SECOND, 0)
+    return java.text.SimpleDateFormat("h:mm a", java.util.Locale.US).format(calendar.time)
 }
 
 internal fun appointmentDateKey(item: AppointmentItem): String =
-    item.dateKey.ifBlank {
-        inferDateKey(item.date, Calendar.getInstance().get(Calendar.YEAR))
-    }
-
-internal fun petActorName(label: String): String {
-    val trimmed = label.trim()
-    val at = trimmed.indexOf('@')
-    return if (at > 0) trimmed.substring(0, at) else trimmed
-}
+    item.dateKey.ifBlank { inferDateKey(item.date, java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)) }
 
 private fun AppointmentItem.sortDate(): String = appointmentDateKey(this).ifBlank { "9999-99-99" }
 
 private fun AppointmentItem.sortTime(): String = timeKey.ifBlank { inferTimeKey(time) }.ifBlank { "99:99" }
 
 private fun datedKey(pattern: String, text: String, year: Int? = null): String? {
-    val parsed = parseStrict(pattern, text) ?: return null
-    val calendar = Calendar.getInstance()
+    val format = java.text.SimpleDateFormat(pattern, java.util.Locale.US).apply { isLenient = false }
+    val parsed = runCatching { format.parse(text) }.getOrNull() ?: return null
+    val calendar = java.util.Calendar.getInstance()
     calendar.time = parsed
-    val resolvedYear = year ?: calendar.get(Calendar.YEAR)
+    val resolvedYear = year ?: calendar.get(java.util.Calendar.YEAR)
     return "%04d-%02d-%02d".format(
         resolvedYear,
-        calendar.get(Calendar.MONTH) + 1,
-        calendar.get(Calendar.DAY_OF_MONTH)
+        calendar.get(java.util.Calendar.MONTH) + 1,
+        calendar.get(java.util.Calendar.DAY_OF_MONTH)
     )
-}
-
-private fun parseStrict(pattern: String, text: String): java.util.Date? {
-    val format = SimpleDateFormat(pattern, Locale.US).apply { isLenient = false }
-    val position = ParsePosition(0)
-    val parsed = format.parse(text, position) ?: return null
-    return if (position.index == text.length) parsed else null
 }
 
 internal fun validPetTask(key: String): Boolean = key in setOf(

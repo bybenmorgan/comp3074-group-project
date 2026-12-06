@@ -1,85 +1,144 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/main"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/dashboard_cream"
-    android:fillViewport="true"
+    android:background="@color/screen_background"
+    android:orientation="vertical"
     tools:context=".MainActivity">
 
-    <LinearLayout
+    <ScrollView
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:padding="16dp">
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="true">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="@drawable/bg_dashboard"
             android:orientation="vertical"
-            android:paddingBottom="16dp">
+            android:padding="20dp">
 
-            <com.google.android.material.card.MaterialCardView
-                style="@style/Widget.Household.Card"
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                app:cardCornerRadius="28dp">
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/dashboard_household_name"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:textAppearance="@style/TextAppearance.Household.Heading"
+                        android:textSize="34sp"
+                        android:textStyle="bold"
+                        tools:text="BRAVO's" />
+
+                    <TextView
+                        android:id="@+id/events_day"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:textAppearance="@style/TextAppearance.Household.Caption"
+                        android:textSize="15sp"
+                        tools:text="Saturday, December 5" />
+
+                    <TextView
+                        android:id="@+id/events_date"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:visibility="gone" />
+                </LinearLayout>
+
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/open_settings"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    app:cardBackgroundColor="@color/icon_well"
+                    app:cardCornerRadius="24dp"
+                    app:cardElevation="0dp"
+                    app:strokeWidth="0dp">
+
+                    <ImageView
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:contentDescription="@string/settings_title"
+                        android:padding="12dp"
+                        app:srcCompat="@drawable/ic_profile" />
+                </com.google.android.material.card.MaterialCardView>
+            </LinearLayout>
+
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                app:cardBackgroundColor="@color/today_card"
+                app:cardCornerRadius="26dp"
+                app:cardElevation="0dp"
+                app:strokeWidth="0dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:gravity="center_vertical"
-                    android:minHeight="88dp"
                     android:orientation="horizontal"
-                    android:padding="16dp">
+                    android:padding="18dp">
 
                     <LinearLayout
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_marginEnd="12dp"
                         android:layout_weight="1"
                         android:orientation="vertical">
 
                         <TextView
-                            android:id="@+id/open_home"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:accessibilityHeading="true"
-                            android:background="?attr/selectableItemBackground"
-                            android:contentDescription="@string/open_home"
-                            android:text="@string/dashboard_title"
-                            android:textAppearance="@style/TextAppearance.Household.Heading"
-                            android:textSize="25sp"
-                            android:textStyle="normal" />
+                            android:text="@string/events_title"
+                            android:textColor="@color/button_on"
+                            android:textSize="14sp" />
 
                         <TextView
-                            android:id="@+id/dashboard_household_name"
+                            android:id="@+id/today_count"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:textAppearance="@style/TextAppearance.Household.Caption" />
+                            android:layout_marginTop="2dp"
+                            android:fontFamily="serif"
+                            android:textColor="@color/button_on"
+                            android:textSize="32sp"
+                            android:textStyle="bold"
+                            tools:text="3 to do" />
+
+                        <TextView
+                            android:id="@+id/today_detail"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:textColor="@color/today_ring"
+                            android:textSize="14sp"
+                            tools:text="2 chores · 1 vet visit" />
                     </LinearLayout>
 
-                    <com.google.android.material.card.MaterialCardView
-                        android:id="@+id/open_settings"
-                        style="@style/Widget.Household.Card"
-                        android:layout_width="48dp"
-                        android:layout_height="48dp"
-                        android:clickable="true"
-                        android:focusable="true"
-                        app:cardBackgroundColor="@color/dashboard_lavender"
-                        app:cardCornerRadius="24dp">
-
-                        <ImageView
-                            android:layout_width="match_parent"
-                            android:layout_height="match_parent"
-                            android:contentDescription="@string/profile_placeholder"
-                            android:padding="12dp"
-                            app:srcCompat="@drawable/ic_profile" />
-                    </com.google.android.material.card.MaterialCardView>
+                    <TextView
+                        android:id="@+id/today_progress"
+                        android:layout_width="58dp"
+                        android:layout_height="58dp"
+                        android:layout_marginStart="12dp"
+                        android:background="@drawable/bg_today_ring"
+                        android:gravity="center"
+                        android:textColor="@color/button_on"
+                        android:textSize="14sp"
+                        android:textStyle="bold"
+                        tools:text="0/3" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
@@ -87,38 +146,262 @@
                 style="@style/Widget.Household.Card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginHorizontal="16dp"
-                android:layout_marginTop="16dp">
+                android:layout_marginTop="14dp"
+                app:cardCornerRadius="26dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="vertical">
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:accessibilityHeading="true"
-                        android:padding="16dp"
-                        android:text="@string/noticeboard_title"
-                        android:textAppearance="@style/TextAppearance.Household.Heading" />
+                    android:orientation="vertical"
+                    android:paddingHorizontal="16dp"
+                    android:paddingTop="16dp"
+                    android:paddingBottom="8dp">
 
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:background="@drawable/bg_status_row"
-                        android:minHeight="144dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/up_next"
+                            android:textAppearance="@style/TextAppearance.Household.Heading"
+                            android:textSize="22sp" />
+
+                        <TextView
+                            android:id="@+id/up_next_see_all"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:padding="4dp"
+                            android:text="@string/see_all"
+                            android:textAppearance="@style/TextAppearance.Household.Body"
+                            android:textSize="15sp" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/event_row_one"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            android:paddingVertical="10dp">
+
+                            <ImageView
+                                android:id="@+id/event_one_icon"
+                                android:layout_width="36dp"
+                                android:layout_height="36dp"
+                                android:background="@drawable/bg_icon_well"
+                                android:contentDescription="@null"
+                                android:padding="8dp"
+                                app:srcCompat="@drawable/ic_chores" />
+
+                            <TextView
+                                android:id="@+id/event_one"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="12dp"
+                                android:layout_weight="1"
+                                android:text="@string/event_no_chores"
+                                android:textAppearance="@style/TextAppearance.Household.Body" />
+
+                            <TextView
+                                android:id="@+id/event_one_meta"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="8dp"
+                                android:textAppearance="@style/TextAppearance.Household.Caption"
+                                tools:text="Hannah" />
+                        </LinearLayout>
+
+                        <View
+                            android:id="@+id/event_divider_one"
+                            android:layout_width="match_parent"
+                            android:layout_height="1dp"
+                            android:layout_marginStart="48dp"
+                            android:background="@color/row_line" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/event_row_two"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
                         android:orientation="vertical"
-                        android:padding="16dp">
+                        android:visibility="gone">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            android:paddingVertical="10dp">
+
+                            <ImageView
+                                android:id="@+id/event_two_icon"
+                                android:layout_width="36dp"
+                                android:layout_height="36dp"
+                                android:background="@drawable/bg_icon_well"
+                                android:contentDescription="@null"
+                                android:padding="8dp"
+                                app:srcCompat="@drawable/ic_chores" />
+
+                            <TextView
+                                android:id="@+id/event_two"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="12dp"
+                                android:layout_weight="1"
+                                android:textAppearance="@style/TextAppearance.Household.Body" />
+
+                            <TextView
+                                android:id="@+id/event_two_meta"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="8dp"
+                                android:textAppearance="@style/TextAppearance.Household.Caption" />
+                        </LinearLayout>
+
+                        <View
+                            android:id="@+id/event_divider_two"
+                            android:layout_width="match_parent"
+                            android:layout_height="1dp"
+                            android:layout_marginStart="48dp"
+                            android:background="@color/row_line" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/event_row_three"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:visibility="gone">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            android:paddingVertical="10dp">
+
+                            <ImageView
+                                android:id="@+id/event_three_icon"
+                                android:layout_width="36dp"
+                                android:layout_height="36dp"
+                                android:background="@drawable/bg_icon_well"
+                                android:contentDescription="@null"
+                                android:padding="8dp"
+                                app:srcCompat="@drawable/ic_pet" />
+
+                            <TextView
+                                android:id="@+id/event_three"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="12dp"
+                                android:layout_weight="1"
+                                android:textAppearance="@style/TextAppearance.Household.Body" />
+
+                            <TextView
+                                android:id="@+id/event_three_meta"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="8dp"
+                                android:textAppearance="@style/TextAppearance.Household.Caption" />
+                        </LinearLayout>
+
+                        <View
+                            android:id="@+id/event_divider_three"
+                            android:layout_width="match_parent"
+                            android:layout_height="1dp"
+                            android:layout_marginStart="48dp"
+                            android:background="@color/row_line"
+                            android:visibility="gone" />
+                    </LinearLayout>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                app:cardBackgroundColor="@color/notice_fill"
+                app:cardCornerRadius="26dp"
+                app:cardElevation="0dp"
+                app:strokeWidth="0dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/noticeboard_title"
+                            android:textAppearance="@style/TextAppearance.Household.Heading"
+                            android:textSize="22sp" />
+
+                        <TextView
+                            android:id="@+id/notice_add"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:padding="4dp"
+                            android:text="@string/notice_add"
+                            android:textAppearance="@style/TextAppearance.Household.Body"
+                            android:textSize="15sp" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:orientation="horizontal">
 
                         <TextView
                             android:id="@+id/notice_one"
-                            style="@style/Widget.Household.ListItem"
-                            android:text="@string/dashboard_no_groceries" />
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:background="@drawable/bg_notice_pill"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:maxWidth="180dp"
+                            android:paddingHorizontal="16dp"
+                            android:paddingVertical="10dp"
+                            android:text="@string/dashboard_no_groceries"
+                            android:textAppearance="@style/TextAppearance.Household.Body"
+                            android:textSize="15sp" />
 
                         <TextView
                             android:id="@+id/notice_two"
-                            style="@style/Widget.Household.ListItem"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="8dp"
+                            android:background="@drawable/bg_notice_pill"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:maxWidth="160dp"
+                            android:paddingHorizontal="16dp"
+                            android:paddingVertical="10dp"
+                            android:textAppearance="@style/TextAppearance.Household.Body"
+                            android:textSize="15sp"
                             android:visibility="gone" />
                     </LinearLayout>
                 </LinearLayout>
@@ -127,290 +410,115 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginHorizontal="16dp"
-                android:layout_marginTop="16dp"
+                android:layout_marginTop="14dp"
                 android:orientation="horizontal">
 
-                <LinearLayout
-                    android:layout_width="56dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginEnd="16dp"
-                    android:orientation="vertical"
-                    android:paddingTop="16dp">
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/feature_dashboard"
-                        style="@style/Widget.Household.FeatureButton"
-                        android:contentDescription="@string/feature_dashboard"
-                        app:backgroundTint="@color/dashboard_cream"
-                        app:icon="@drawable/ic_dashboard"
-                        app:strokeColor="@color/dashboard_outline"
-                        app:strokeWidth="2dp" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/feature_chores"
-                        style="@style/Widget.Household.FeatureButton"
-                        android:layout_marginTop="16dp"
-                        android:clickable="true"
-                        android:contentDescription="@string/feature_chores"
-                        android:focusable="true"
-                        app:backgroundTint="@color/dashboard_muted_green"
-                        app:icon="@drawable/ic_chores" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/feature_groceries"
-                        style="@style/Widget.Household.FeatureButton"
-                        android:layout_marginTop="16dp"
-                        android:clickable="true"
-                        android:contentDescription="@string/feature_groceries"
-                        android:focusable="true"
-                        app:backgroundTint="@color/dashboard_blush"
-                        app:icon="@drawable/ic_groceries" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/feature_pet_care"
-                        style="@style/Widget.Household.FeatureButton"
-                        android:layout_marginTop="16dp"
-                        android:clickable="true"
-                        android:contentDescription="@string/feature_pet_care"
-                        android:focusable="true"
-                        app:backgroundTint="@color/dashboard_taupe"
-                        app:icon="@drawable/ic_pet" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/feature_expenses"
-                        style="@style/Widget.Household.FeatureButton"
-                        android:layout_marginTop="16dp"
-                        android:clickable="true"
-                        android:contentDescription="@string/feature_expenses"
-                        android:focusable="true"
-                        app:backgroundTint="@color/dashboard_yellow"
-                        app:icon="@drawable/ic_expenses" />
-                </LinearLayout>
-
-                <LinearLayout
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/dashboard_expenses"
                     android:layout_width="0dp"
-                    android:layout_height="wrap_content"
+                    android:layout_height="match_parent"
+                    android:layout_marginEnd="8dp"
                     android:layout_weight="1"
-                    android:orientation="vertical">
+                    android:clickable="true"
+                    android:focusable="true"
+                    app:cardBackgroundColor="@color/balance_fill"
+                    app:cardCornerRadius="26dp"
+                    app:cardElevation="0dp"
+                    app:strokeWidth="0dp">
 
-                    <com.google.android.material.card.MaterialCardView
-                        style="@style/Widget.Household.Card"
+                    <LinearLayout
                         android:layout_width="match_parent"
-                        android:layout_height="wrap_content">
+                        android:layout_height="match_parent"
+                        android:orientation="vertical"
+                        android:padding="16dp">
 
-                        <LinearLayout
+                        <TextView
+                            android:id="@+id/dashboard_expense_label"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:orientation="vertical">
+                            android:text="@string/expense_net_zero"
+                            android:textAppearance="@style/TextAppearance.Household.Caption"
+                            android:textSize="15sp" />
 
-                            <LinearLayout
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:gravity="center_vertical"
-                                android:orientation="horizontal"
-                                android:padding="14dp">
-
-                                <LinearLayout
-                                    android:layout_width="0dp"
-                                    android:layout_height="wrap_content"
-                                    android:layout_marginEnd="8dp"
-                                    android:layout_weight="1"
-                                    android:orientation="vertical">
-
-                                    <TextView
-                                        android:id="@+id/events_day"
-                                        android:layout_width="match_parent"
-                                        android:layout_height="wrap_content"
-                                        tools:text="@string/events_day"
-                                        android:textAppearance="@style/TextAppearance.Household.Heading" />
-
-                                    <TextView
-                                        android:layout_width="match_parent"
-                                        android:layout_height="wrap_content"
-                                        android:layout_marginTop="4dp"
-                                        android:accessibilityHeading="true"
-                                        android:text="@string/dashboard_activity_title"
-                                        android:textAppearance="@style/TextAppearance.Household.Caption" />
-                                </LinearLayout>
-
-                                <TextView
-                                    android:id="@+id/events_date"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:gravity="center"
-                                    tools:text="@string/events_date"
-                                    android:textAppearance="@style/TextAppearance.Household.Heading"
-                                    android:textSize="20sp"
-                                    android:textStyle="normal" />
-                            </LinearLayout>
-
-                            <LinearLayout
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:background="@drawable/bg_status_row"
-                                android:orientation="vertical"
-                                android:padding="14dp">
-
-                                <TextView
-                                    android:id="@+id/event_one"
-                                    style="@style/Widget.Household.ListItem"
-                                    android:text="@string/event_no_chores" />
-
-                                <TextView
-                                    android:id="@+id/event_two"
-                                    style="@style/Widget.Household.ListItem"
-                                    android:visibility="gone" />
-
-                                <TextView
-                                    android:id="@+id/event_three"
-                                    style="@style/Widget.Household.ListItem"
-                                    android:visibility="gone" />
-                            </LinearLayout>
-                        </LinearLayout>
-                    </com.google.android.material.card.MaterialCardView>
-
-                    <com.google.android.material.card.MaterialCardView
-                        android:id="@+id/dashboard_expenses"
-                        style="@style/Widget.Household.Card"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
-                        android:clickable="true"
-                        android:focusable="true">
-
-                        <LinearLayout
+                        <TextView
+                            android:id="@+id/dashboard_expense_balance"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:orientation="vertical"
-                            android:padding="14dp">
+                            android:layout_marginTop="4dp"
+                            android:text="@string/expense_balance_unknown"
+                            android:textAppearance="@style/TextAppearance.Household.Heading"
+                            android:textSize="30sp"
+                            android:textStyle="bold" />
 
-                            <TextView
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:accessibilityHeading="true"
-                                android:text="@string/feature_expenses"
-                                android:textAppearance="@style/TextAppearance.Household.Heading" />
-
-                            <TextView
-                                android:id="@+id/dashboard_expense_label"
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="8dp"
-                                android:accessibilityLiveRegion="polite"
-                                android:text="@string/expense_loading"
-                                android:textAppearance="@style/TextAppearance.Household.Body" />
-
-                            <TextView
-                                android:id="@+id/dashboard_expense_balance"
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:text="@string/expense_balance_unknown"
-                                android:textAppearance="@style/TextAppearance.Household.Heading" />
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/dashboard_expense_retry"
-                                style="@style/Widget.Material3.Button.TextButton"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="@string/expense_retry"
-                                android:visibility="gone" />
-                        </LinearLayout>
-                    </com.google.android.material.card.MaterialCardView>
-
-                    <com.google.android.material.card.MaterialCardView
-                        android:id="@+id/pet_status_card"
-                        style="@style/Widget.Household.Card"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp">
-
-                        <LinearLayout
+                        <TextView
+                            android:id="@+id/dashboard_expense_caption"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:orientation="vertical"
-                            android:padding="12dp">
+                            android:layout_marginTop="2dp"
+                            android:textAppearance="@style/TextAppearance.Household.Caption"
+                            tools:text="All settled up" />
 
-                            <TextView
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:layout_marginBottom="8dp"
-                                android:accessibilityHeading="true"
-                                android:text="@string/pet_title"
-                                android:textAppearance="@style/TextAppearance.Household.Heading"
-                                android:textSize="20sp" />
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/dashboard_expense_retry"
+                            style="@style/Widget.Material3.Button.TextButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/expense_retry"
+                            android:visibility="gone" />
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
 
-                            <TextView
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:background="@drawable/bg_status_row"
-                                android:drawableStart="@drawable/ic_pet"
-                                android:drawablePadding="8dp"
-                                android:gravity="center_vertical"
-                                android:minHeight="48dp"
-                                android:padding="10dp"
-                                android:visibility="gone"
-                                android:textAppearance="@style/TextAppearance.Household.Body" />
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/pet_status_card"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:clickable="true"
+                    android:focusable="true"
+                    app:cardBackgroundColor="@color/pet_fill"
+                    app:cardCornerRadius="26dp"
+                    app:cardElevation="0dp"
+                    app:strokeWidth="0dp">
 
-                            <LinearLayout
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="8dp"
-                                android:background="@drawable/bg_status_row"
-                                android:gravity="center_vertical"
-                                android:minHeight="48dp"
-                                android:orientation="horizontal"
-                                android:padding="10dp">
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:orientation="vertical"
+                        android:padding="16dp">
 
-                                <TextView
-                                    android:layout_width="0dp"
-                                    android:layout_height="wrap_content"
-                                    android:layout_marginEnd="8dp"
-                                    android:layout_weight="1"
-                                    android:text="@string/pet_walked"
-                                    android:textAppearance="@style/TextAppearance.Household.Body" />
+                        <TextView
+                            android:id="@+id/pet_card_name"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:textAppearance="@style/TextAppearance.Household.Body"
+                            android:textSize="16sp"
+                            tools:text="Milo today" />
 
-                                <TextView
-                                    android:id="@+id/pet_walked_status"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:drawableEnd="@drawable/ic_check"
-                                    android:drawablePadding="4dp"
-                                    android:text="@string/pet_done"
-                                    android:textAppearance="@style/TextAppearance.Household.Caption" />
-                            </LinearLayout>
+                        <TextView
+                            android:id="@+id/pet_walked_status"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp"
+                            android:drawablePadding="8dp"
+                            android:gravity="center_vertical"
+                            android:textAppearance="@style/TextAppearance.Household.Body"
+                            tools:text="Walked" />
 
-                            <LinearLayout
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="8dp"
-                                android:background="@drawable/bg_status_row"
-                                android:gravity="center_vertical"
-                                android:minHeight="48dp"
-                                android:orientation="horizontal"
-                                android:padding="10dp">
-
-                                <TextView
-                                    android:layout_width="0dp"
-                                    android:layout_height="wrap_content"
-                                    android:layout_marginEnd="8dp"
-                                    android:layout_weight="1"
-                                    android:text="@string/pet_fed"
-                                    android:textAppearance="@style/TextAppearance.Household.Body" />
-
-                                <TextView
-                                    android:id="@+id/pet_fed_status"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:drawableEnd="@drawable/ic_check"
-                                    android:drawablePadding="4dp"
-                                    android:text="@string/pet_done"
-                                    android:textAppearance="@style/TextAppearance.Household.Caption" />
-                            </LinearLayout>
-                        </LinearLayout>
-                    </com.google.android.material.card.MaterialCardView>
-                </LinearLayout>
+                        <TextView
+                            android:id="@+id/pet_fed_status"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:drawablePadding="8dp"
+                            android:gravity="center_vertical"
+                            android:textAppearance="@style/TextAppearance.Household.Body"
+                            tools:text="Fed · not yet" />
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
             </LinearLayout>
         </LinearLayout>
-    </LinearLayout>
-</ScrollView>
+    </ScrollView>
+
+    <include layout="@layout/include_bottom_nav" />
+</LinearLayout>

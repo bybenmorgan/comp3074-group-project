@@ -1,6 +1,7 @@
 package ca.gbc.comp3074.morgan_ben.group_project
 
 import android.app.DatePickerDialog
+import android.graphics.Paint
 import android.app.TimePickerDialog
 import android.content.Intent
 import android.os.Bundle
@@ -9,11 +10,8 @@ import android.view.View
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.TextView
-import java.text.SimpleDateFormat
-import java.util.Calendar
-import java.util.Date
-import java.util.Locale
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -22,6 +20,9 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import java.text.DateFormat
+import java.util.Calendar
+import java.util.Date
 
 class PetActivity : AppCompatActivity() {
     private val store by lazy { HouseholdRepository(this) }
@@ -31,7 +32,7 @@ class PetActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (!requireHousehold()) return
-        val systemBarColor = getColor(R.color.dashboard_cream)
+        val systemBarColor = getColor(R.color.screen_background)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.light(systemBarColor, systemBarColor),
             navigationBarStyle = SystemBarStyle.light(systemBarColor, systemBarColor)
@@ -91,25 +92,29 @@ class PetActivity : AppCompatActivity() {
     private fun bindTask(rowId: Int, key: String, title: String, detail: String) {
         val row = findViewById<View>(rowId)
         val record = board.pet.task(key)
-        row.findViewById<TextView>(R.id.pet_task_title).text = title
-        row.findViewById<TextView>(R.id.pet_task_subtitle).text =
-            if (record.done) doneBy(detail, record) else detail
+        val titleView = row.findViewById<TextView>(R.id.pet_task_title)
+        titleView.text = title
+        titleView.paintFlags = if (record.done) titleView.paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
+        else titleView.paintFlags and Paint.STRIKE_THRU_TEXT_FLAG.inv()
+        row.findViewById<TextView>(R.id.pet_task_subtitle).text = if (record.done) doneBy(record) else detail
         val check = row.findViewById<ImageView>(R.id.pet_task_check)
         val done = row.findViewById<TextView>(R.id.pet_task_done)
         updateCheck(check, done, title, record.done)
         row.setOnClickListener { board.setPetTask(key, !record.done) }
     }
 
-    private fun doneBy(detail: String, record: PetTaskRecord): String {
-        val whenText = if (record.atMillis > 0) {
-            SimpleDateFormat("h:mm a", Locale.US).format(Date(record.atMillis))
-        } else ""
-        val name = petActorName(record.by)
+    private fun doneBy(record: PetTaskRecord): String {
+        val whenText = if (record.atMillis > 0) formatTimeKey(
+            "%02d:%02d".format(
+                Calendar.getInstance().apply { timeInMillis = record.atMillis }.get(Calendar.HOUR_OF_DAY),
+                Calendar.getInstance().apply { timeInMillis = record.atMillis }.get(Calendar.MINUTE)
+            )
+        ) else ""
         return when {
-            name.isNotBlank() && whenText.isNotBlank() -> getString(R.string.pet_task_by, detail, name, whenText)
-            name.isNotBlank() -> getString(R.string.pet_task_by_name, detail, name)
-            whenText.isNotBlank() -> getString(R.string.pet_task_by_name, detail, whenText)
-            else -> detail
+            record.by.isNotBlank() && whenText.isNotBlank() -> getString(R.string.pet_task_by, record.by, whenText)
+            record.by.isNotBlank() -> record.by
+            whenText.isNotBlank() -> whenText
+            else -> getString(R.string.pet_done)
         }
     }
 
@@ -131,7 +136,7 @@ class PetActivity : AppCompatActivity() {
         var dateKey = HouseholdRepository.todayKey()
         var timeKey = "14:00"
         fun showWhen() {
-            dateInput.setText(formatDateKey(dateKey))
+            dateInput.setText(mediumDate(dateKey))
             timeInput.setText(formatTimeKey(timeKey))
         }
         showWhen()
@@ -213,12 +218,20 @@ class PetActivity : AppCompatActivity() {
             HouseholdRepository.PET_BREAKFAST,
             HouseholdRepository.PET_DINNER
         ).count { board.ready && board.pet.checked(it) }
-        findViewById<TextView>(R.id.pet_today_status).text = when {
+        val status = when {
             !board.ready -> getString(R.string.list_loading)
             doneCount == 0 -> getString(R.string.pet_today_none)
             doneCount == 4 -> getString(R.string.pet_today_all)
             else -> getString(R.string.pet_today_some, doneCount, 4)
         }
+        findViewById<TextView>(R.id.pet_name_label).text = getString(
+            R.string.pet_header_status,
+            store.currentHousehold().petName.ifBlank { getString(R.string.pet_name) },
+            status
+        )
+        findViewById<ProgressBar>(R.id.pet_progress).progress = if (board.ready) doneCount else 0
+        findViewById<TextView>(R.id.pet_today_status).text =
+            if (!board.ready) status else getString(R.string.pet_today_count, doneCount, 4)
         val inflater = LayoutInflater.from(this)
         appointments.forEach { item ->
             val row = inflater.inflate(R.layout.item_pet_appointment, list, false)
@@ -227,6 +240,11 @@ class PetActivity : AppCompatActivity() {
             row.findViewById<TextView>(R.id.appointment_date).text = item.date
             list.addView(row)
         }
+    }
+
+    private fun mediumDate(dateKey: String): String {
+        val calendar = calendarFromDateKey(dateKey)
+        return DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(calendar.timeInMillis))
     }
 
     private fun calendarFromDateKey(dateKey: String): Calendar {

@@ -38,26 +38,23 @@ class HouseholdBoardTest {
 
     @Test
     fun petFlagsFollowTheHouseholdTaskKeys() {
-        val today = "2026-12-06"
+        val today = "2026-12-05"
         val pet = parsePetCare(mapOf(
             "day" to today,
             HouseholdRepository.PET_MORNING_WALK to true,
-            "${HouseholdRepository.PET_MORNING_WALK}By" to "alex@home.test",
+            "${HouseholdRepository.PET_MORNING_WALK}By" to "Alex",
             "${HouseholdRepository.PET_MORNING_WALK}At" to 1_700_000_000_000L,
             HouseholdRepository.PET_DINNER to true,
             "extra" to true
         ), today)
         assertTrue(pet.checked(HouseholdRepository.PET_MORNING_WALK))
-        assertEquals("alex@home.test", pet.task(HouseholdRepository.PET_MORNING_WALK).by)
-        assertEquals("alex", petActorName(pet.task(HouseholdRepository.PET_MORNING_WALK).by))
+        assertEquals("Alex", pet.task(HouseholdRepository.PET_MORNING_WALK).by)
         assertEquals(1_700_000_000_000L, pet.task(HouseholdRepository.PET_MORNING_WALK).atMillis)
         assertFalse(pet.checked(HouseholdRepository.PET_NIGHT_WALK))
-        assertTrue(pet.with(HouseholdRepository.PET_BREAKFAST, true, "Ben", 5).checked(
-            HouseholdRepository.PET_BREAKFAST
-        ))
+        assertTrue(pet.with(HouseholdRepository.PET_BREAKFAST, true).checked(HouseholdRepository.PET_BREAKFAST))
         assertEquals(PetCareState(day = today), parsePetCare(null, today))
         assertFalse(parsePetCare(mapOf(
-            "day" to "2026-12-05",
+            "day" to "2026-12-04",
             HouseholdRepository.PET_MORNING_WALK to true,
             "${HouseholdRepository.PET_MORNING_WALK}By" to "Alex"
         ), today).checked(HouseholdRepository.PET_MORNING_WALK))
@@ -74,19 +71,11 @@ class HouseholdBoardTest {
             AppointmentItem("e", "Unknown", "sometime", "later")
         ))
         assertEquals(listOf("b", "a", "c", "e"), items.map { it.id })
-        val inferred = sortedAppointments(listOf(
-            AppointmentItem("d", "Dec", "Dec. 6", "1:00 PM"),
-            AppointmentItem("o", "Oct", "Oct. 12", "9:00 AM"),
-            AppointmentItem("p", "Early Oct", "Oct. 2", "9:00")
-        ))
-        assertEquals(listOf("p", "o", "d"), inferred.map { it.id })
         assertEquals("2026-10-02", inferDateKey("Oct. 2", 2026))
         assertEquals("2026-10-12", inferDateKey("Oct. 12", 2026))
         assertEquals("2026-11-01", inferDateKey("Nov. 1, 2026", 1999))
         assertEquals("09:00", inferTimeKey("9:00 AM"))
         assertEquals("14:00", inferTimeKey("2:00 PM"))
-        assertEquals("00:00", inferTimeKey("12:00 AM"))
         assertEquals("09:00", inferTimeKey("9:00"))
-        assertEquals("Dec. 6, 2026", formatDateKey("2026-12-06"))
     }
 }

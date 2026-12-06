@@ -26,7 +26,6 @@ import com.google.firebase.auth.FirebaseAuth
 import java.text.DateFormat
 import java.util.Calendar
 import java.util.Date
-import java.util.Locale
 import kotlin.math.abs
 
 class ExpensesActivity : AppCompatActivity() {
@@ -37,7 +36,7 @@ class ExpensesActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (!requireHousehold()) return
-        val systemBarColor = getColor(R.color.dashboard_cream)
+        val systemBarColor = getColor(R.color.screen_background)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.light(systemBarColor, systemBarColor),
             navigationBarStyle = SystemBarStyle.light(systemBarColor, systemBarColor)
@@ -191,7 +190,7 @@ class ExpensesActivity : AppCompatActivity() {
     }
 
     private fun bindItem(row: View, item: SharedExpense) {
-        row.findViewById<ImageView>(R.id.expense_icon).setImageResource(iconFor(item.description))
+        row.findViewById<ImageView>(R.id.expense_icon).setImageResource(R.drawable.ic_expenses)
         row.findViewById<TextView>(R.id.expense_name).text = item.description
         row.findViewById<TextView>(R.id.expense_payer).text =
             getString(R.string.expense_paid_by, item.payerLabel)
@@ -204,14 +203,4 @@ class ExpensesActivity : AppCompatActivity() {
     private fun mediumDate(millis: Long): String =
         DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(millis))
 
-    private fun iconFor(name: String): Int {
-        val lower = name.lowercase(Locale.US)
-        return when {
-            "internet" in lower || "wifi" in lower -> R.drawable.ic_internet
-            "groc" in lower || "food" in lower -> R.drawable.ic_groceries
-            "rent" in lower -> R.drawable.ic_rent
-            "pet" in lower || "dog" in lower -> R.drawable.ic_pet
-            else -> R.drawable.ic_expenses
-        }
-    }
 }

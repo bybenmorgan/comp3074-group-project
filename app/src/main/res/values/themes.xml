@@ -1,12 +1,12 @@
 <resources>
     <style name="Theme.HouseholdPalette" parent="Theme.Material3.Light.NoActionBar">
-        <item name="colorPrimary">@color/dashboard_outline</item>
-        <item name="colorOnPrimary">@color/dashboard_cream</item>
-        <item name="colorSecondary">@color/dashboard_sage</item>
+        <item name="colorPrimary">@color/button_dark</item>
+        <item name="colorOnPrimary">@color/button_on</item>
+        <item name="colorSecondary">@color/card_fill</item>
         <item name="colorOnSecondary">@color/dashboard_text</item>
-        <item name="colorSurface">@color/dashboard_cream</item>
+        <item name="colorSurface">@color/screen_background</item>
         <item name="colorOnSurface">@color/dashboard_text</item>
-        <item name="android:colorBackground">@color/dashboard_cream</item>
+        <item name="android:colorBackground">@color/screen_background</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowLightNavigationBar">true</item>
     </style>
