@@ -139,6 +139,16 @@ class FirestoreHouseholds(private val uid: String) {
         Unit
     }
 
+    fun rename(id: String, name: String): Task<Unit> {
+        val normalized = requireNotNull(normalizedHouseholdName(name))
+        return db.runTransaction { transaction ->
+            checkAccount()
+            transaction.get(account)
+            transaction.update(households.document(id), "name", normalized)
+            Unit
+        }
+    }
+
     fun updatePet(id: String, hasPet: Boolean, petName: String): Task<Unit> {
         require(petName.length <= 80)
         return db.runTransaction { transaction ->

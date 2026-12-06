@@ -58,6 +58,9 @@ class SettingsActivity : AppCompatActivity() {
         }
         findViewById<MaterialButton>(R.id.add_household).setOnClickListener { showAddDialog() }
         findViewById<MaterialButton>(R.id.settings_join_household).setOnClickListener { showJoinDialog() }
+        findViewById<MaterialButton>(R.id.household_edit_name).setOnClickListener {
+            HouseholdSession.current()?.active?.let(::showRenameDialog)
+        }
         findViewById<MaterialButton>(R.id.household_retry).setOnClickListener { request.load() }
         findViewById<MaterialButton>(R.id.copy_invite_code).setOnClickListener {
             val code = HouseholdSession.current()?.active?.id ?: return@setOnClickListener
@@ -117,6 +120,30 @@ class SettingsActivity : AppCompatActivity() {
         dialog.show()
     }
 
+    private fun showRenameDialog(household: Household) {
+        val view = layoutInflater.inflate(R.layout.dialog_add_household, null)
+        view.findViewById<View>(R.id.household_include_pet).visibility = View.GONE
+        view.findViewById<View>(R.id.household_pet_name_input).visibility = View.GONE
+        val name = view.findViewById<EditText>(R.id.household_name_input)
+        name.setText(household.name)
+        name.setSelection(name.text.length)
+        val dialog = MaterialAlertDialogBuilder(this, R.style.ThemeOverlay_Household_Dialog)
+            .setTitle(R.string.household_edit_name).setView(view)
+            .setPositiveButton(R.string.pet_save_appointment, null)
+            .setNegativeButton(R.string.pet_cancel, null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val input = normalizedHouseholdName(name.text.toString())
+                if (input == null) name.error = getString(R.string.household_name_invalid)
+                else {
+                    request.rename(household, input)
+                    dialog.dismiss()
+                }
+            }
+        }
+        dialog.show()
+    }
+
     private fun showJoinDialog() {
         val input = EditText(this).apply {
             hint = getString(R.string.invite_code)
@@ -145,6 +172,7 @@ class SettingsActivity : AppCompatActivity() {
         val enabled = request.resolved && !request.busy && !request.refreshRequired
         listOf(R.id.add_household, R.id.settings_join_household, R.id.copy_invite_code)
             .forEach { findViewById<View>(it).isEnabled = enabled }
+        findViewById<View>(R.id.household_edit_name).isEnabled = enabled && membership?.active != null
         findViewById<View>(R.id.logout).isEnabled = !request.busy
         findViewById<View>(R.id.household_progress).visibility = if (request.busy) View.VISIBLE else View.GONE
         findViewById<View>(R.id.household_retry).visibility =

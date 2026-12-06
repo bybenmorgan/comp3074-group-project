@@ -28,6 +28,15 @@ class HouseholdMembershipTest {
         assertNull(result.activeId)
     }
 
+    @Test fun householdRenamesAreTrimmedBeforeValidatingTheirLength() {
+        listOf("", " ", "\n\t", "\u00a0", "a".repeat(81), " " + "a".repeat(81) + " ")
+            .forEach { assertNull(it, normalizedHouseholdName(it)) }
+        assertEquals("A", normalizedHouseholdName(" A "))
+        assertEquals("a".repeat(80), normalizedHouseholdName(" \t" + "a".repeat(80) + "\n"))
+        assertEquals("Our home", normalizedHouseholdName("  Our home  "))
+        assertEquals("Élodie 王", normalizedHouseholdName(" Élodie 王 "))
+    }
+
     @Test fun anotherAccountsMembershipCannotBecomeActive() {
         val result = resolveMembership("alice", listOf(household("bob-home", "bob")), "bob-home")
         assertTrue(result.households.isEmpty())

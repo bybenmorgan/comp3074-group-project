@@ -75,6 +75,11 @@ class HouseholdViewModel : ViewModel() {
         write(savedName = normalized) { store.saveProfile(normalized) }
     }
 
+    fun rename(household: Household, name: String) {
+        val normalized = normalizedHouseholdName(name) ?: return fail(R.string.household_name_invalid)
+        write { store.rename(household.id, normalized) }
+    }
+
     fun pet(household: Household, hasPet: Boolean, name: String) {
         if (name.length > 80) return fail(R.string.household_pet_name_invalid)
         write { store.updatePet(household.id, hasPet, name) }

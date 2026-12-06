@@ -36,6 +36,8 @@ internal fun validInviteCode(code: String): Boolean = code.matches(Regex("[A-Za-
 
 internal fun validHouseholdName(name: String): Boolean = name.isNotBlank() && name.length <= 80
 
+internal fun normalizedHouseholdName(name: String): String? = name.trim().takeIf(::validHouseholdName)
+
 internal fun normalizedDisplayName(name: String): String? = name.trim().takeIf { it.length in 1..80 }
 
 internal fun resolveMembership(

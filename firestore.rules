@@ -63,6 +63,9 @@ service cloud.firestore {
           && (selfJoin() || selfLeave()))
         || (request.auth.uid in resource.data.memberUids
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hasPet', 'petName']))
+        || (request.auth.uid in resource.data.memberUids
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
+          && !request.resource.data.name.matches('\\s*'))
       );
       allow delete: if false;
 

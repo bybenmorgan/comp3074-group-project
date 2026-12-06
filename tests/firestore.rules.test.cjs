@@ -612,6 +612,61 @@ async function main() {
     await denied(getDoc(visit(alice)));
     await denied(setDoc(visit(guest), { title: 'Other visit' }));
 
+    await allowed(setDoc(grocery(eve, 'rename-preserved'), {
+      name: 'Bread', checked: false, createdAt: serverTimestamp()
+    }));
+    const beforeRename = (await getDoc(profileHome(bob))).data();
+    const beforeAccount = (await getDoc(user(bob, 'bob'))).data();
+    const protectedCollections = ['members', 'expenses', 'chores', 'groceries', 'petCare', 'petHistory', 'appointments'];
+    async function householdRecords() {
+      return Promise.all(protectedCollections.map(async name => {
+        const records = await getDocs(collection(bob, `households/${profileCode}/${name}`));
+        assert.ok(records.size > 0, `Expected existing ${name} records`);
+        return records.docs.map(record => [record.id, record.data()]);
+      }));
+    }
+    const beforeRecords = await householdRecords();
+    await allowed(runTransaction(bob, async tx => {
+      await tx.get(user(bob, 'bob'));
+      tx.update(profileHome(bob), { name: '  Our renamed home  '.trim() });
+    }));
+    assert.deepEqual((await getDoc(profileHome(eve))).data(), { ...beforeRename, name: 'Our renamed home' });
+    assert.equal((await getDoc(profileHome(eve))).id, profileCode);
+    assert.deepEqual((await getDoc(user(bob, 'bob'))).data(), beforeAccount);
+    assert.deepEqual(await householdRecords(), beforeRecords);
+    checks++;
+    for (const name of ['A', 'a'.repeat(80), 'Élodie 王']) {
+      await allowed(updateDoc(profileHome(eve), { name }));
+      assert.equal((await getDoc(profileHome(bob))).data().name, name);
+      checks++;
+    }
+    const renamed = (await getDoc(profileHome(bob))).data();
+    for (const name of ['', ' ', '\n\t', 'a'.repeat(81), null, 123, deleteField()]) {
+      await denied(updateDoc(profileHome(bob), { name }));
+    }
+    for (const change of [
+      { creatorUid: 'bob' }, { creatorUid: deleteField() },
+      { memberUids: arrayRemove('bob') }, { memberUids: arrayUnion('alice') },
+      { hasPet: !renamed.hasPet }, { petName: 'Changed pet' },
+      { inviteCode: 'different' }, { hasPet: deleteField() }
+    ]) {
+      await denied(updateDoc(profileHome(bob), { name: 'Protected rename', ...change }));
+    }
+    await denied(updateDoc(profileHome(alice), { name: 'Outsider rename' }));
+    await denied(updateDoc(profileHome(guest), { name: 'Guest rename' }));
+    await denied(updateDoc(profileHome(alice), { name: 'Join and rename', memberUids: arrayUnion('alice') }));
+    assert.deepEqual((await getDoc(profileHome(bob))).data(), renamed);
+    assert.deepEqual(await householdRecords(), beforeRecords);
+    checks++;
+
+    const legacyHome = doc(alice, `households/${second}`);
+    const legacyBeforeRename = (await getDoc(legacyHome)).data();
+    await allowed(updateDoc(legacyHome, { name: 'Renamed legacy home' }));
+    assert.deepEqual((await getDoc(legacyHome)).data(), { ...legacyBeforeRename, name: 'Renamed legacy home' });
+    assert.equal((await getDoc(legacyHome)).data().creatorUid, undefined);
+    await denied(updateDoc(legacyHome, { name: 'Assign creator', creatorUid: 'alice' }));
+    checks++;
+
     console.log(`Passed ${checks} Firestore emulator checks.`);
   } finally {
     await env.cleanup();

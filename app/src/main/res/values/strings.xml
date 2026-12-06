@@ -11,6 +11,7 @@
     <string name="household_empty">You haven’t joined a household yet. Create one or enter an invite code.</string>
     <string name="household_refresh">Refresh households</string>
     <string name="household_name_invalid">Enter a household name between 1 and 80 characters.</string>
+    <string name="household_edit_name">Edit name</string>
     <string name="household_pet_name_invalid">Use up to 80 characters for the pet name.</string>
     <string name="household_code_invalid">Enter the full 20-character invite code. Codes are case-sensitive.</string>
     <string name="household_code_not_found">Couldn’t join with that code. Check it with a household member. If it is correct, Firestore rules may need publishing.</string>
