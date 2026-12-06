@@ -1,6 +1,7 @@
 package ca.gbc.comp3074.morgan_ben.group_project
 
 import android.content.Intent
+import android.graphics.Paint
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -25,7 +26,7 @@ class GroceriesActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (!requireHousehold()) return
-        val systemBarColor = getColor(R.color.dashboard_cream)
+        val systemBarColor = getColor(R.color.screen_background)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.light(systemBarColor, systemBarColor),
             navigationBarStyle = SystemBarStyle.light(systemBarColor, systemBarColor)
@@ -46,6 +47,7 @@ class GroceriesActivity : AppCompatActivity() {
             finish()
         }
         findViewById<MaterialButton>(R.id.add_grocery).setOnClickListener { showAddItemDialog() }
+        findViewById<MaterialButton>(R.id.grocery_clear_done).setOnClickListener { confirmClearCompleted() }
         findViewById<MaterialButton>(R.id.grocery_retry).setOnClickListener { board.retry() }
         findViewById<MaterialButton>(R.id.grocery_discard).setOnClickListener { board.discardFailedSave() }
         board.changed.observe(this) {
@@ -84,6 +86,42 @@ class GroceriesActivity : AppCompatActivity() {
             .show()
     }
 
+    private fun showEditDialog(item: GroceryItem) {
+        if (!board.canEdit) return
+        val dialogView = layoutInflater.inflate(R.layout.dialog_add_grocery, null)
+        val nameInput = dialogView.findViewById<EditText>(R.id.grocery_name_input)
+        nameInput.setText(item.name)
+        MaterialAlertDialogBuilder(this, R.style.ThemeOverlay_Household_Dialog)
+            .setTitle(R.string.groceries_edit_title)
+            .setView(dialogView)
+            .setPositiveButton(R.string.pet_save_appointment) { _, _ ->
+                val name = nameInput.text.toString().trim()
+                if (validListText(name, 120)) board.renameGrocery(item.id, name)
+            }
+            .setNegativeButton(R.string.pet_cancel, null)
+            .show()
+    }
+
+    private fun confirmDelete(item: GroceryItem) {
+        if (!board.canEdit) return
+        MaterialAlertDialogBuilder(this, R.style.ThemeOverlay_Household_Dialog)
+            .setTitle(R.string.groceries_delete_title)
+            .setMessage(getString(R.string.groceries_delete_message, item.name))
+            .setPositiveButton(R.string.groceries_delete) { _, _ -> board.deleteGrocery(item.id) }
+            .setNegativeButton(R.string.pet_cancel, null)
+            .show()
+    }
+
+    private fun confirmClearCompleted() {
+        if (!board.canEdit || board.groceries.none { it.checked }) return
+        MaterialAlertDialogBuilder(this, R.style.ThemeOverlay_Household_Dialog)
+            .setTitle(R.string.groceries_clear_title)
+            .setMessage(R.string.groceries_clear_message)
+            .setPositiveButton(R.string.groceries_clear_done) { _, _ -> board.clearCheckedGroceries() }
+            .setNegativeButton(R.string.pet_cancel, null)
+            .show()
+    }
+
     private fun renderList() {
         val list = findViewById<LinearLayout>(R.id.grocery_list)
         val empty = findViewById<TextView>(R.id.grocery_empty)
@@ -102,6 +140,8 @@ class GroceriesActivity : AppCompatActivity() {
             if (board.error != null && !board.loading && !board.saving) View.VISIBLE else View.GONE
         findViewById<MaterialButton>(R.id.grocery_discard).visibility =
             if (board.failedSave) View.VISIBLE else View.GONE
+        findViewById<MaterialButton>(R.id.grocery_clear_done).visibility =
+            if (board.canEdit && items.any { it.checked }) View.VISIBLE else View.GONE
         val inflater = LayoutInflater.from(this)
         items.forEach { item ->
             val row = inflater.inflate(R.layout.item_grocery, list, false)
@@ -119,13 +159,25 @@ class GroceriesActivity : AppCompatActivity() {
     private fun bindItem(row: View, item: GroceryItem) {
         val check = row.findViewById<ImageView>(R.id.grocery_check)
         val done = row.findViewById<TextView>(R.id.grocery_done)
-        row.findViewById<TextView>(R.id.grocery_name).text = item.name
+        val name = row.findViewById<TextView>(R.id.grocery_name)
+        name.text = item.name
+        name.paintFlags = if (item.checked) name.paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
+        else name.paintFlags and Paint.STRIKE_THRU_TEXT_FLAG.inv()
         check.setImageResource(if (item.checked) R.drawable.ic_checkbox_checked else R.drawable.ic_checkbox)
         done.visibility = if (item.checked) View.VISIBLE else View.GONE
         check.contentDescription = getString(
             if (item.checked) R.string.groceries_item_checked else R.string.groceries_item_unchecked,
             item.name
         )
-        row.setOnClickListener { board.setGroceryChecked(item.id, !item.checked) }
+        check.isEnabled = board.canEdit
+        check.setOnClickListener { board.setGroceryChecked(item.id, !item.checked) }
+        row.findViewById<MaterialButton>(R.id.grocery_edit).apply {
+            isEnabled = board.canEdit
+            setOnClickListener { showEditDialog(item) }
+        }
+        row.findViewById<MaterialButton>(R.id.grocery_delete).apply {
+            isEnabled = board.canEdit
+            setOnClickListener { confirmDelete(item) }
+        }
     }
 }

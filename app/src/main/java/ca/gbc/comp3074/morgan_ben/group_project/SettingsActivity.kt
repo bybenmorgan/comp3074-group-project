@@ -33,7 +33,7 @@ class SettingsActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (!requireSignedIn()) return
-        val systemBarColor = getColor(R.color.dashboard_cream)
+        val systemBarColor = getColor(R.color.screen_background)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.light(systemBarColor, systemBarColor),
             navigationBarStyle = SystemBarStyle.light(systemBarColor, systemBarColor)
@@ -158,6 +158,7 @@ class SettingsActivity : AppCompatActivity() {
             visibility = if (text.isEmpty()) View.GONE else View.VISIBLE
         }
         findViewById<TextView>(R.id.current_household_name).text = membership?.active?.name.orEmpty()
+        findViewById<TextView>(R.id.settings_subtitle).text = membership?.active?.name.orEmpty()
         findViewById<TextView>(R.id.household_invite_code).text = membership?.active?.id.orEmpty()
         findViewById<TextView>(R.id.household_members).text =
             membership?.active?.members.orEmpty().joinToString("\n") { it.name }

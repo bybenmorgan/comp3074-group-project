@@ -13,4 +13,23 @@
     <color name="dashboard_taupe">#C5BDB1</color>
     <color name="dashboard_yellow">#E8DEB6</color>
     <color name="dashboard_lavender">#E3DFF2</color>
+    <color name="screen_background">#E6EBD4</color>
+    <color name="card_fill">#C9D0B4</color>
+    <color name="button_dark">#2A362C</color>
+    <color name="button_on">#F7F8F1</color>
+    <color name="nav_home">#F4F1E6</color>
+    <color name="nav_chores">#8E987C</color>
+    <color name="nav_groceries">#D9D3E6</color>
+    <color name="nav_pets">#C9BEB4</color>
+    <color name="nav_budget">#E7DCB4</color>
+    <color name="nav_selected">#FBFBF6</color>
+    <color name="nav_pill_stroke">#D3D8C8</color>
+    <color name="row_line">#B4BDA6</color>
+    <color name="today_card">#24342C</color>
+    <color name="today_ring">#C9D4C4</color>
+    <color name="notice_fill">#E4DCEB</color>
+    <color name="notice_pill">#F6F4EE</color>
+    <color name="balance_fill">#F3EBD2</color>
+    <color name="pet_fill">#C9C1B6</color>
+    <color name="icon_well">#F4F1E6</color>
 </resources>

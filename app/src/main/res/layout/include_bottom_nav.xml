@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/bottom_nav"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center"
+    android:orientation="horizontal"
+    android:paddingHorizontal="6dp"
+    android:paddingTop="6dp"
+    android:paddingBottom="2dp">
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:gravity="center_horizontal"
+        android:orientation="vertical">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/feature_dashboard"
+            style="@style/Widget.Household.NavButton"
+            android:contentDescription="@string/nav_home"
+            app:backgroundTint="@color/nav_home"
+            app:icon="@drawable/ic_dashboard" />
+
+        <TextView
+            android:id="@+id/nav_label_home"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/nav_home"
+            android:textAppearance="@style/TextAppearance.Household.Caption"
+            android:textSize="12sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:gravity="center_horizontal"
+        android:orientation="vertical">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/feature_chores"
+            style="@style/Widget.Household.NavButton"
+            android:contentDescription="@string/feature_chores"
+            app:backgroundTint="@color/nav_chores"
+            app:icon="@drawable/ic_chores" />
+
+        <TextView
+            android:id="@+id/nav_label_chores"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/feature_chores"
+            android:textAppearance="@style/TextAppearance.Household.Caption"
+            android:textSize="12sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:gravity="center_horizontal"
+        android:orientation="vertical">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/feature_groceries"
+            style="@style/Widget.Household.NavButton"
+            android:contentDescription="@string/feature_groceries"
+            app:backgroundTint="@color/nav_groceries"
+            app:icon="@drawable/ic_groceries" />
+
+        <TextView
+            android:id="@+id/nav_label_groceries"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/feature_groceries"
+            android:textAppearance="@style/TextAppearance.Household.Caption"
+            android:textSize="12sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/nav_pet"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:gravity="center_horizontal"
+        android:orientation="vertical">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/feature_pet_care"
+            style="@style/Widget.Household.NavButton"
+            android:contentDescription="@string/nav_pets"
+            app:backgroundTint="@color/nav_pets"
+            app:icon="@drawable/ic_pet" />
+
+        <TextView
+            android:id="@+id/nav_label_pets"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/nav_pets"
+            android:textAppearance="@style/TextAppearance.Household.Caption"
+            android:textSize="12sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:gravity="center_horizontal"
+        android:orientation="vertical">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/feature_expenses"
+            style="@style/Widget.Household.NavButton"
+            android:contentDescription="@string/nav_budget"
+            app:backgroundTint="@color/nav_budget"
+            app:icon="@drawable/ic_expenses" />
+
+        <TextView
+            android:id="@+id/nav_label_budget"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/nav_budget"
+            android:textAppearance="@style/TextAppearance.Household.Caption"
+            android:textSize="12sp" />
+    </LinearLayout>
+</LinearLayout>

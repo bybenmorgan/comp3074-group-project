@@ -440,6 +440,68 @@ async function main() {
     assert.equal((await getDoc(profileHome(eve))).data().creatorUid, 'eve');
     assert.equal((await getDoc(doc(bob, `households/${second}`))).data().creatorUid, undefined);
     checks++;
+    const grocery = (db, id) => doc(db, `households/${profileCode}/groceries/${id}`);
+    await allowed(setDoc(grocery(eve, 'milk'), { name: 'Milk', checked: false, createdAt: serverTimestamp() }));
+    await allowed(runTransaction(bob, async tx => {
+      await tx.get(profileHome(bob));
+      await tx.get(grocery(bob, 'milk'));
+      tx.update(grocery(bob, 'milk'), { name: 'Oat milk', checked: true });
+    }));
+    assert.equal((await getDoc(grocery(eve, 'milk'))).data().name, 'Oat milk');
+    assert.equal((await getDoc(grocery(eve, 'milk'))).data().checked, true);
+    checks++;
+    await denied(getDoc(grocery(alice, 'milk')));
+    await denied(updateDoc(grocery(alice, 'milk'), { name: 'Other home' }));
+    await denied(deleteDoc(grocery(alice, 'milk')));
+    await allowed(setDoc(grocery(eve, 'bread'), { name: 'Bread', checked: false, createdAt: serverTimestamp() }));
+    await allowed(runTransaction(bob, async tx => {
+      await tx.get(profileHome(bob));
+      const milk = await tx.get(grocery(bob, 'milk'));
+      const missing = await tx.get(grocery(bob, 'already-removed'));
+      if (milk.exists()) tx.delete(milk.ref);
+      if (missing.exists()) tx.delete(missing.ref);
+    }));
+    assert.equal((await getDoc(grocery(eve, 'milk'))).exists(), false);
+    assert.equal((await getDoc(grocery(eve, 'bread'))).exists(), true);
+    checks++;
+    await allowed(deleteDoc(grocery(bob, 'bread')));
+
+    const dailyPet = db => doc(db, `households/${profileCode}/petCare/daily`);
+    await allowed(runTransaction(eve, async tx => {
+      await tx.get(profileHome(eve));
+      await tx.get(dailyPet(eve));
+      tx.set(dailyPet(eve), { day: '2026-12-06', morningWalk: true, nightWalk: false,
+        breakfast: false, dinner: false, morningWalkBy: 'eve@example.com', morningWalkAt: serverTimestamp() });
+    }));
+    const walk = (await getDoc(dailyPet(bob))).data();
+    assert.equal(walk.morningWalkBy, 'eve@example.com');
+    assert.ok(walk.morningWalkAt instanceof Timestamp);
+    checks++;
+    await allowed(updateDoc(dailyPet(bob), { breakfast: true, breakfastBy: 'bob@example.com', breakfastAt: serverTimestamp() }));
+    assert.equal((await getDoc(dailyPet(eve))).data().morningWalkBy, 'eve@example.com');
+    checks++;
+    await denied(getDoc(dailyPet(alice)));
+    await denied(setDoc(dailyPet(guest), { day: '2026-12-06', dinner: true }));
+    await allowed(updateDoc(dailyPet(eve), { morningWalk: false,
+      morningWalkBy: deleteField(), morningWalkAt: deleteField() }));
+    assert.equal((await getDoc(dailyPet(bob))).data().morningWalkAt, undefined);
+    checks++;
+    await allowed(setDoc(dailyPet(bob), { day: '2026-12-07', morningWalk: false, nightWalk: false,
+      breakfast: false, dinner: true, dinnerBy: 'bob@example.com', dinnerAt: serverTimestamp() }));
+    const nextDay = (await getDoc(dailyPet(eve))).data();
+    assert.equal(nextDay.breakfast, false);
+    assert.equal(nextDay.breakfastBy, undefined);
+    assert.equal(nextDay.dinner, true);
+    checks++;
+
+    const visit = db => doc(db, `households/${profileCode}/appointments/vet`);
+    await allowed(setDoc(visit(eve), { title: 'Vet', date: 'Dec. 8, 2026', time: '2:00 PM',
+      dateKey: '2026-12-08', timeKey: '14:00', createdAt: serverTimestamp() }));
+    assert.equal((await getDoc(visit(bob))).data().dateKey, '2026-12-08');
+    checks++;
+    await denied(getDoc(visit(alice)));
+    await denied(setDoc(visit(guest), { title: 'Other visit' }));
+
     console.log(`Passed ${checks} Firestore emulator checks.`);
   } finally {
     await env.cleanup();

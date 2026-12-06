@@ -5,11 +5,8 @@
     android:layout_height="wrap_content"
     android:layout_marginTop="8dp"
     android:background="@drawable/bg_status_row"
-    android:clickable="true"
-    android:focusable="true"
-    android:foreground="?attr/selectableItemBackground"
     android:orientation="vertical"
-    android:padding="12dp">
+    android:padding="14dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -21,17 +18,16 @@
             android:id="@+id/household_name"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginEnd="8dp"
             android:layout_weight="1"
-            android:textAppearance="@style/TextAppearance.Household.Body"
-            android:textStyle="bold" />
+            android:textAppearance="@style/TextAppearance.Household.Heading"
+            android:textSize="22sp" />
 
         <TextView
             android:id="@+id/household_current"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:background="@drawable/bg_today_chip"
-            android:paddingHorizontal="10dp"
+            android:background="@drawable/bg_initial"
+            android:paddingHorizontal="12dp"
             android:paddingVertical="4dp"
             android:text="@string/household_current"
             android:textAppearance="@style/TextAppearance.Household.Caption"
@@ -45,49 +41,41 @@
         android:layout_marginTop="8dp"
         android:minHeight="48dp"
         android:text="@string/household_include_pet"
-        android:textAppearance="@style/TextAppearance.Household.Caption"
+        android:textAppearance="@style/TextAppearance.Household.Body"
         android:textColor="@color/dashboard_text" />
 
-    <TextView
-        android:id="@+id/household_pet_name"
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:textAppearance="@style/TextAppearance.Household.Caption" />
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
 
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/household_edit_pet"
-        style="@style/Widget.Material3.Button.TextButton"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="@string/household_edit_pet"
-        android:textColor="@color/dashboard_text" />
+        <TextView
+            android:id="@+id/household_pet_name"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:textAppearance="@style/TextAppearance.Household.Body" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/household_edit_pet"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minWidth="0dp"
+            android:text="@string/household_edit_pet"
+            android:textColor="@color/dashboard_text" />
+    </LinearLayout>
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/household_switch"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:minHeight="48dp"
-        android:text="@string/household_switch"
-        android:textAppearance="@style/TextAppearance.Household.Body"
-        android:textColor="@color/dashboard_text"
-        app:backgroundTint="@color/dashboard_cream"
-        app:cornerRadius="12dp"
-        app:strokeColor="@color/dashboard_outline"
-        app:strokeWidth="1dp" />
+        style="@style/Widget.Household.PrimaryButton"
+        android:layout_marginTop="8dp"
+        android:text="@string/household_switch" />
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/household_remove"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        style="@style/Widget.Household.SecondaryButton"
         android:layout_marginTop="8dp"
-        android:minHeight="48dp"
-        android:text="@string/household_remove"
-        android:textAppearance="@style/TextAppearance.Household.Body"
-        android:textColor="@color/dashboard_text"
-        app:backgroundTint="@color/dashboard_cream"
-        app:cornerRadius="12dp"
-        app:strokeColor="@color/dashboard_outline"
-        app:strokeWidth="1dp" />
+        android:text="@string/household_leave" />
 </LinearLayout>
