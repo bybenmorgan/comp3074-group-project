@@ -21,6 +21,47 @@ class SharedExpenseTest {
         assertEquals(0, day.get(Calendar.MINUTE))
     }
 
+    @Test fun historySortsByRecordedDateOrDueDateWithStableTies() {
+        val newest = expense(101).copy(id = "newest", dateMillis = 30, dueMillis = 50)
+        val oldest = expense(100).copy(id = "oldest", dateMillis = 10, dueMillis = 40)
+        val earlierTie = expense(100).copy(id = "a", dateMillis = 20, dueMillis = 40)
+        val laterTie = earlierTie.copy(id = "b")
+        val items = listOf(laterTie, newest, oldest, earlierTie)
+        assertEquals(listOf("newest", "a", "b", "oldest"),
+            expenseHistory(items, "alice", false, false).map { it.id })
+        assertEquals(listOf("a", "b", "oldest", "newest"),
+            expenseHistory(items, "alice", true, false).map { it.id })
+        assertEquals(listOf(laterTie, newest, oldest, earlierTie), items)
+    }
+
+    @Test fun paidByMeUsesUidEvenWhenLabelsMatchOrChange() {
+        val mine = expense(101).copy(id = "mine", payerLabel = "Shared name")
+        val renamed = mine.copy(id = "renamed", payerLabel = "Old email")
+        val other = expense(100, "bob").copy(id = "other", payerLabel = "Shared name")
+        val items = listOf(other, renamed, mine)
+        for (dueDateFirst in listOf(false, true)) {
+            assertEquals(listOf(mine, renamed), expenseHistory(items, "alice", dueDateFirst, true))
+            assertEquals(listOf(other), expenseHistory(items, "bob", dueDateFirst, true))
+            assertTrue(expenseHistory(items, "departed", dueDateFirst, true).isEmpty())
+        }
+    }
+
+    @Test fun historyControlsKeepFullHouseholdBalancesAndHistoricalFields() {
+        val old = SharedExpense("old", "Food", 101, "alice", "Original email",
+            listOf("alice", "bob"), "alice", 10)
+        val recent = expense(60, "bob").copy(id = "recent", dateMillis = 20, dueMillis = 5)
+        val items = listOf(old, recent)
+        for (dueDateFirst in listOf(false, true)) {
+            for (paidByMe in listOf(false, true)) {
+                val history = expenseHistory(items, "alice", dueDateFirst, paidByMe)
+                assertEquals(old, history.first { it.id == "old" })
+                assertEquals(mapOf("bob" to -20L), expenseDebts("alice", items))
+                assertEquals("$0.20", expenseMoney(kotlin.math.abs(expenseDebts("alice", items).values.sum())))
+            }
+        }
+        assertEquals(old.dateMillis, old.dueMillis)
+    }
+
     @Test fun parsesWholeCentsExactly() {
         mapOf("1" to 100L, "1.2" to 120L, "1.23" to 123L, "0.01" to 1L,
             " 24.50 " to 2450L, "0001.09" to 109L, "9999999.99" to MAX_EXPENSE_CENTS)

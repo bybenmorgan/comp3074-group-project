@@ -59,7 +59,12 @@ class HouseholdBoardViewModel : ViewModel() {
     val failedSave: Boolean
         get() = pending != null && !saving && !loading
 
-    fun refresh(chores: Boolean = true, groceries: Boolean = true, pet: Boolean = true) {
+    fun refresh(
+        chores: Boolean = true,
+        groceries: Boolean = true,
+        pet: Boolean = true,
+        membershipResolved: Boolean = false
+    ) {
         val account = FirebaseAuth.getInstance().currentUser?.uid ?: return
         val home = HouseholdSession.current()?.active ?: return
         includeChores = chores
@@ -83,7 +88,7 @@ class HouseholdBoardViewModel : ViewModel() {
         loading = true
         error = null
         notifyUi()
-        val membership = if (includeChores) FirestoreHouseholds(uid).load() else null
+        val membership = if (includeChores && !membershipResolved) FirestoreHouseholds(uid).load() else null
         val loaded = FirestoreHouseholdBoard(householdId, uid)
             .load(includeChores, includeGroceries, includePet)
         Tasks.whenAll(listOfNotNull(membership, loaded))

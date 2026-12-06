@@ -21,6 +21,8 @@ class ExpensesViewModel : ViewModel() {
     var amount = ""
     var payerUid: String? = null
     var dueMillis = startOfDay(System.currentTimeMillis())
+    var dueDateFirst = false
+    var paidByMe = false
     private var uid = ""
     private var householdId = ""
     private var version = -1

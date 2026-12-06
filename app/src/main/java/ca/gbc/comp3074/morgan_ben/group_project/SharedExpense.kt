@@ -48,6 +48,19 @@ internal fun startOfDay(millis: Long): Long {
 internal fun expenseMoney(cents: Long): String =
     String.format(Locale.US, "$%d.%02d", cents / 100, cents % 100)
 
+internal fun expenseHistory(
+    expenses: List<SharedExpense>,
+    uid: String,
+    dueDateFirst: Boolean,
+    paidByMe: Boolean
+): List<SharedExpense> {
+    val history = if (paidByMe) expenses.filter { it.payerUid == uid } else expenses
+    return history.sortedWith(
+        if (dueDateFirst) compareBy<SharedExpense> { it.dueMillis }.thenBy { it.id }
+        else compareByDescending<SharedExpense> { it.dateMillis }.thenBy { it.id }
+    )
+}
+
 // Positive means the user owes this person; negative means this person owes the user.
 internal fun expenseDebts(uid: String, expenses: List<SharedExpense>): Map<String, Long> {
     val debts = mutableMapOf<String, Long>()

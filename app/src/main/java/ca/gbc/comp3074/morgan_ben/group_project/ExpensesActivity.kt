@@ -60,6 +60,7 @@ class ExpensesActivity : AppCompatActivity() {
         findViewById<MaterialButton>(R.id.add_expense).setOnClickListener { showAddDialog() }
         findViewById<MaterialButton>(R.id.expense_retry).setOnClickListener { model.retry() }
         findViewById<MaterialButton>(R.id.expense_discard).setOnClickListener { model.discardFailedSave() }
+        bindHistoryControls()
         model.changed.observe(this) {
             if (!requireHousehold()) return@observe
             bindHouseholdChrome(store)
@@ -82,6 +83,29 @@ class ExpensesActivity : AppCompatActivity() {
         if (!requireHousehold()) return
         bindHouseholdChrome(store)
         model.refresh()
+    }
+
+    private fun bindHistoryControls() {
+        val sort = findViewById<Spinner>(R.id.expense_sort)
+        val filter = findViewById<Spinner>(R.id.expense_filter)
+        sort.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item,
+            listOf(getString(R.string.expense_newest_first), getString(R.string.expense_due_date)))
+        filter.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item,
+            listOf(getString(R.string.expense_all), getString(R.string.expense_paid_by_me)))
+        sort.setSelection(if (model.dueDateFirst) 1 else 0)
+        filter.setSelection(if (model.paidByMe) 1 else 0)
+        val listener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                when (parent?.id) {
+                    R.id.expense_sort -> model.dueDateFirst = position == 1
+                    R.id.expense_filter -> model.paidByMe = position == 1
+                }
+                renderList()
+            }
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+        }
+        sort.onItemSelectedListener = listener
+        filter.onItemSelectedListener = listener
     }
 
     private fun showAddDialog() {
@@ -153,7 +177,10 @@ class ExpensesActivity : AppCompatActivity() {
         list.removeAllViews()
         val ready = model.ready && model.matchesHousehold
         val items = if (model.matchesHousehold) model.items else emptyList()
-        empty.visibility = if (ready && items.isEmpty()) View.VISIBLE else View.GONE
+        val uid = FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
+        val history = expenseHistory(items, uid, model.dueDateFirst, model.paidByMe)
+        empty.visibility = if (ready && history.isEmpty()) View.VISIBLE else View.GONE
+        empty.setText(if (model.paidByMe) R.string.expense_no_paid_by_me else R.string.expenses_empty)
         findViewById<MaterialButton>(R.id.add_expense).isEnabled = model.canAdd
         findViewById<TextView>(R.id.expense_status).apply {
             visibility = if (model.loading || model.saving || model.error != null) View.VISIBLE else View.GONE
@@ -164,12 +191,11 @@ class ExpensesActivity : AppCompatActivity() {
         findViewById<MaterialButton>(R.id.expense_discard).visibility =
             if (model.failedSave) View.VISIBLE else View.GONE
         val inflater = LayoutInflater.from(this)
-        items.forEach { item ->
+        history.forEach { item ->
             val row = inflater.inflate(R.layout.item_expense, list, false)
             bindItem(row, item)
             list.addView(row)
         }
-        val uid = FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
         val debts = expenseDebts(uid, items)
         val balance = debts.values.sum()
         val label = findViewById<TextView>(R.id.expenses_owe_label)
